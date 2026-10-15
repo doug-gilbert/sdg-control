@@ -93,6 +93,9 @@ private:
 
     QAction *m_resetAction;
     QAction *m_adaptiveDecimalStepAction;
+    QAction *m_phaseDelayPreferAction;
+    QAction *m_clearQAction;
+    bool m_clearQSettingsRequested = false;
 
     QAction *m_showGeneralAction;
 
@@ -104,6 +107,9 @@ private:
     AppController *m_controller = nullptr;
 
     const CLI_options &m_cli_options;
+
+    void loadQSettings();
+    void saveQSettings();
 
     void createFrontPanelWindow();
     void updateFrontPanelAction();
@@ -145,6 +151,8 @@ private:
     // Channel field changed signals call these
     void setClockSource(ClockSource cs);
     void setOverVoltageProtection(OverVoltageProtection ovp);
+    void setPhaseMode(PhaseMode pm);
+    void setMultiDeviceSync(MultiDeviceSync mds);
 
     // ctor offloads
     void prepareMenuBar();

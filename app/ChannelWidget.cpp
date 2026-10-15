@@ -42,13 +42,31 @@ namespace       // anonymous namespace so all within are at file scope
 void frequency2PeriodSwitch(const QuantityEdit * qe, int flag)
 {
     DEBUG_FUNC << qe->objectName();
-    emit qe->frequencySwap(flag);
+    emit qe->representationSwap(flag);
 }
 
 void period2FrequencySwitch(const QuantityEdit * qe, int flag)
 {
     DEBUG_FUNC << qe->objectName();
-    emit qe->periodSwap(flag);
+    emit qe->representationSwap(flag);
+}
+
+void amplitude2VHighSwitch(const QuantityEdit * qe, int flag)
+{
+    DEBUG_FUNC << qe->objectName();
+    emit qe->representationSwap(flag);
+}
+
+void phase2DelaySwitch(const QuantityEdit * qe, int flag)
+{
+    DEBUG_FUNC << qe->objectName();
+    emit qe->representationSwap(flag);
+}
+
+void delay2PhaseSwitch(const QuantityEdit * qe, int flag)
+{
+    DEBUG_FUNC << qe->objectName();
+    emit qe->representationSwap(flag);
 }
 
 // Start of Frequency/Period section
@@ -100,17 +118,11 @@ public:
     }
 };
 
-const FrequencyRepresentation frequencyQuantityRepresentation;
-const PeriodRepresentation periodQuantityRepresentation;
+const FrequencyRepresentation frequencyRepresentation;
+const PeriodRepresentation periodRepresentation;
 
 
 // Start of Amplitude section
-
-void amplitudeModeSwitch(const QuantityEdit * qe, int flag)
-{
-    DEBUG_FUNC << qe->objectName();
-    emit qe->amplitudeModeSwitch(flag);
-}
 
 class AmplitudeRepresentation : public QuantityRepresentation
 {
@@ -125,8 +137,8 @@ public:
             {"mVrms", "Vrms",   0.001},
             {"dBm",   "dBm",    1.0},
 
-            {"Switch to Normal", "", 0.0, amplitudeModeSwitch, 0},
-            {"Switch to Vhigh/Vlow", "", 0.0, amplitudeModeSwitch, 1}
+            {"Switch to Normal", "", 0.0, amplitude2VHighSwitch, 0},
+            {"Switch to Vhigh/Vlow", "", 0.0, amplitude2VHighSwitch, 1}
         };
     }
 
@@ -160,7 +172,7 @@ public:
     }
 };
 
-const AmplitudeRepresentation amplitudeQuantityRepresentation;
+const AmplitudeRepresentation amplitudeRepresentation;
 
 
 // Start of Offset section
@@ -174,8 +186,8 @@ public:
             {"Vdc",  "Vdc",  1.0},
             {"mVdc",  "Vdc",  0.001},
 
-            {"Switch to Normal", "", 0.0, amplitudeModeSwitch, 0},
-            {"Switch to Vhigh/Vlow", "", 0.0, amplitudeModeSwitch, 1}
+            {"Switch to Normal", "", 0.0, amplitude2VHighSwitch, 0},
+            {"Switch to Vhigh/Vlow", "", 0.0, amplitude2VHighSwitch, 1}
         };
     }
 
@@ -199,8 +211,8 @@ public:
             {"V",   "V",    1.0},
             {"mV",  "V",    0.001},
 
-            {"Switch to Normal", "", 0.0, amplitudeModeSwitch, 0},
-            {"Switch to Vhigh/Vlow", "", 0.0, amplitudeModeSwitch, 1}
+            {"Switch to Normal", "", 0.0, amplitude2VHighSwitch, 0},
+            {"Switch to Vhigh/Vlow", "", 0.0, amplitude2VHighSwitch, 1}
         };
     }
 
@@ -210,7 +222,7 @@ public:
     }
 };
 
-const VHighLowRepresentation vHighLowQuantityRepresentation;
+const VHighLowRepresentation vHighLowRepresentation;
 
 // Start of Phase section
 
@@ -220,7 +232,11 @@ public:
     std::vector<QuantityRepresentation::Representation>
                                             representations() const override
     {
-        return { {"°", "°", 1.0} };
+        return {
+                 {"°", "°", 1.0},
+
+                 {"Switch to Delay", "", 0.0, phase2DelaySwitch, 0}
+        };
     }
 
     QString canonicalRepresentation() const override
@@ -230,6 +246,32 @@ public:
 };
 
 const PhaseRepresentation phaseRepresentation;
+
+// Start of Delay section
+
+class DelayRepresentation : public QuantityRepresentation
+{
+public:
+    std::vector<QuantityRepresentation::Representation>
+                                            representations() const override
+    {
+        return {
+            {"s",  "s",  1.0},
+            {"ms", "s",  0.001},
+            {"us", "s",  0.000'001},
+            {"ns", "s",  0.000'000'001},
+
+            {"Switch to Phase", "", 0.0, delay2PhaseSwitch, 0}
+        };
+    }
+
+    QString canonicalRepresentation() const override
+    {
+        return {"s"};
+    }
+};
+
+const DelayRepresentation delayRepresentation;
 
 // Start of Duty section
 
@@ -466,7 +508,7 @@ ChannelWidget::ChannelWidget(AppController *controller, int my_channel,
 
     auto *headerLayout = new QHBoxLayout;
 
-    const QString chOutStr(QString("CH%1 Output").arg(m_channel));
+    const QString chOutStr(QString("Channel %1").arg(m_channel));
 
     auto *titleLabel = new QLabel(chOutStr, this);
 
@@ -526,19 +568,7 @@ ChannelWidget::ChannelWidget(AppController *controller, int my_channel,
     m_formLayout->addRow(m_statusIntroLabel, m_statusLabel);
 #endif
 
-    m_waveformCombo = new QComboBox(m_groupBox);
-
-    m_waveformCombo->addItems({
-        "SINE",
-        "SQUARE",
-        "RAMP",
-        "PULSE",
-        "NOISE",
-        "DC",
-        "ARB"
-    });
-    m_waveformCombo->setObjectName("waveformCombo");
-    m_waveformCombo->setToolTip("Best to start with this field");
+    prepareWaveformQualifier(/* preLayout */ true);
 
     prepareFrequencyPeriod(/* preLayout */ true);
 
@@ -546,17 +576,9 @@ ChannelWidget::ChannelWidget(AppController *controller, int my_channel,
 
     prepareVHighLow(/* preLayout */ true);
 
-    m_phaseEdit = new QuantityEdit(m_controller,
-                                   phaseRepresentation,
-                                   m_dirtyState->m_phase,
-                                   m_groupBox);
-    m_phaseEdit->setObjectName("phaseEdit");
-    // No comboBox so we can call setrange() directly
-    m_phaseEdit->setRange(-360.0, 360.0);
-    m_phaseEdit->setDecimals(1);
-    m_phaseEdit->setSingleStep(1.0);
-    m_phaseEdit->setStepLimits(0.1, 100.0);
-    m_phaseEdit->setValueToolTip("Phase angle in degrees, from -360 to 360");
+    preparePhaseDelay(/* preLayout */ true);
+
+    preparePulse(/* preLayout */ true);
 
     m_dutyEdit = new QuantityEdit(m_controller, dutyRepresentation,
                                    m_dirtyState->m_duty, m_groupBox);
@@ -580,45 +602,6 @@ ChannelWidget::ChannelWidget(AppController *controller, int my_channel,
     m_rampSymmetryEdit->setSingleStep(1.0);
     m_rampSymmetryEdit->setValueToolTip(
                            "(ramp_up / (ramp_up+ramp_down)) * 100");
-
-    m_pulseWidthEdit = new QuantityEdit(m_controller,
-                                        pulseWidthRepresentation,
-                                        m_dirtyState->m_pulseWidth,
-                                        m_groupBox);
-    m_pulseWidthEdit->setObjectName("pulseWidthEdit");
-    m_pulseWidthEdit->setCanonicalRange(0.000'000'001, 1.0);
-    m_pulseWidthEdit->setDecimals(9);
-    m_pulseWidthEdit->setSingleStep(0.000'001);
-
-    m_pulseRiseEdit = new QuantityEdit(m_controller,
-                                       pulseRiseRepresentation,
-                                       m_dirtyState->m_pulseRise,
-                                       m_groupBox);
-    m_pulseRiseEdit->setObjectName("pulseRiseEdit");
-    // m_pulseRiseEdit->setRange(0.001, 1'000'000.0);
-    m_pulseRiseEdit->setDecimals(9);
-    m_pulseRiseEdit->setSingleStep(0.000'001);
-
-    m_pulseFallEdit = new QuantityEdit(m_controller,
-                                       pulseFallRepresentation,
-                                       m_dirtyState->m_pulseFall,
-                                       m_groupBox);
-    m_pulseFallEdit->setObjectName("pulseFallEdit");
-    // m_pulseFallEdit->setRange(0.001, 1'000'000.0);
-    m_pulseFallEdit->setDecimals(9);
-    m_pulseFallEdit->setSingleStep(0.000'001);
-
-    m_pulseDutyEdit = new QuantityEdit(m_controller, pulseDutyRepresentation,
-          /* duty or pulseDuty ?? */   m_dirtyState->m_duty,
-                                       m_groupBox);
-    m_pulseDutyEdit->setObjectName("pulseDutyEdit");
-    // No comboBox so we can call setrange() directly
-    m_pulseDutyEdit->setRange(0.0, 100.0);
-    m_pulseDutyEdit->setDecimals(1);
-    m_pulseDutyEdit->setSingleStep(1.0);
-    m_pulseDutyEdit->setStepLimits(0.1, 10.0);
-    m_pulseDutyEdit->setValueToolTip(
-                  "Duty cycle: time_up/(time_up+time_down) as percentage");
 
     m_noiseStdevEdit = new QuantityEdit(m_controller, noiseStdevRepresentation,
                                         m_dirtyState->m_noiseStdev,
@@ -680,14 +663,8 @@ ChannelWidget::ChannelWidget(AppController *controller, int my_channel,
     m_externalOutputCheck->setObjectName("externalOutputCheck");
 
     // Create widgets and labels
-    m_waveformLabel = new QLabel("Waveform:", m_groupBox);
-    m_phaseLabel = new QLabel("Phase:", m_groupBox);
     m_dutyLabel = new QLabel("Duty:", m_groupBox);
     m_rampSymmetryLabel = new QLabel("Ramp symmetry:", m_groupBox);
-    m_pulseWidthLabel = new QLabel("Pulse Width:", m_groupBox);
-    m_pulseRiseLabel = new QLabel("Pulse Rise:", m_groupBox);
-    m_pulseFallLabel = new QLabel("Pulse Fall:", m_groupBox);
-    m_pulseDutyLabel = new QLabel("Pulse Duty:", m_groupBox);
     m_noiseStdevLabel = new QLabel("Noise Stdev:", m_groupBox);
     m_noiseMeanLabel = new QLabel("Noise Mean:", m_groupBox);
     m_noiseBandwidthLabel = new QLabel("Bandwidth:", m_groupBox);
@@ -701,7 +678,14 @@ ChannelWidget::ChannelWidget(AppController *controller, int my_channel,
 
     // Add labels and related fields to the form (which is in a groupbox)
     // The ORDER fields appear in the UI is dictated by the following calls.
-    m_formLayout->addRow(m_waveformLabel, m_waveformCombo);
+    auto *rowLayout = new QHBoxLayout;
+    rowLayout->addWidget(m_waveformLabel);
+    rowLayout->addWidget(m_waveformCombo);
+    rowLayout->addSpacing(15);
+    rowLayout->addWidget(m_qualifierLabel);
+    rowLayout->addWidget(m_qualifierCombo);
+    m_formLayout->addRow(rowLayout);
+
     m_formLayout->addRow(m_frequencyLabel, m_frequencyEdit);
     m_formLayout->addRow(m_periodLabel, m_periodEdit);
     m_formLayout->addRow(m_amplitudeLabel, m_amplitudeEdit);
@@ -709,6 +693,7 @@ ChannelWidget::ChannelWidget(AppController *controller, int my_channel,
     m_formLayout->addRow(m_vHighLabel, m_vHighEdit);
     m_formLayout->addRow(m_vLowLabel, m_vLowEdit);
     m_formLayout->addRow(m_phaseLabel, m_phaseEdit);
+    m_formLayout->addRow(m_delayLabel, m_delayEdit);
     m_formLayout->addRow(m_dutyLabel, m_dutyEdit);
     m_formLayout->addRow(m_rampSymmetryLabel, m_rampSymmetryEdit);
     m_formLayout->addRow(m_pulseWidthLabel, m_pulseWidthEdit);
@@ -722,26 +707,17 @@ ChannelWidget::ChannelWidget(AppController *controller, int my_channel,
     m_formLayout->addRow(m_dcOffsetLabel, m_dcOffsetEdit);
     m_formLayout->addRow(m_dcPrecisionHighLabel, m_dcPrecisionHighCheck);
 
-    auto *rowLayout = new QHBoxLayout;
-    rowLayout->addWidget(m_polarityLabel);
-    rowLayout->addWidget(m_polarityCombo);
-    rowLayout->addSpacing(15);
-    rowLayout->addWidget(m_outputLoadLabel);
-    rowLayout->addWidget(m_outputLoadCombo);
-    m_formLayout->addRow(rowLayout);
+    auto *rowLayout2 = new QHBoxLayout;
+    rowLayout2->addWidget(m_polarityLabel);
+    rowLayout2->addWidget(m_polarityCombo);
+    rowLayout2->addSpacing(15);
+    rowLayout2->addWidget(m_outputLoadLabel);
+    rowLayout2->addWidget(m_outputLoadCombo);
+    m_formLayout->addRow(rowLayout2);
 
     m_formLayout->addRow(m_externalOutputCheck);
 
-    // updateControlVisibility() call is _after_ the connect() calls
-
-    connect(m_waveformCombo,
-            &QComboBox::currentTextChanged,
-            this,
-            [this](const QString &waveform)
-            {
-                updateControlVisibility();
-                emit waveformChanged(this->m_channel, waveform);
-            });
+    prepareWaveformQualifier(/* preLayout */ false);
 
     prepareFrequencyPeriod(/* preLayout */ false);
 
@@ -749,17 +725,9 @@ ChannelWidget::ChannelWidget(AppController *controller, int my_channel,
 
     prepareVHighLow(/* preLayout */ false);
 
-    connect(m_phaseEdit,
-            &QuantityEdit::committed,
-            this,
-            [this](const QuantityEdit::Value &original,
-                   const QuantityEdit::Value &final)
-            {
-                Q_UNUSED(original);
-                sdgDebug() << m_phaseEdit->debugString();
+    preparePhaseDelay(/* preLayout */ false);
 
-                emit phaseChanged(this->m_channel, final.value);
-            });
+    preparePulse(/* preLayout */ false);
 
     connect(m_dutyEdit,
             &QuantityEdit::committed,
@@ -783,52 +751,6 @@ ChannelWidget::ChannelWidget(AppController *controller, int my_channel,
                 sdgDebug() << m_rampSymmetryEdit->debugString();
 
                 emit rampSymmetryChanged(this->m_channel, final.value);
-            });
-
-    connect(m_pulseWidthEdit,
-            &QuantityEdit::committed,
-            this,
-            [this](const QuantityEdit::Value &original,
-                   const QuantityEdit::Value &final)
-            {
-                Q_UNUSED(original);
-                sdgDebug() << m_pulseWidthEdit->debugString();
-
-                emit pulseWidthChanged(this->m_channel, final.value);
-            });
-
-    connect(m_pulseRiseEdit,
-            &QuantityEdit::committed,
-            this,
-            [this](const QuantityEdit::Value &original,
-                   const QuantityEdit::Value &final)
-            {
-                Q_UNUSED(original);
-                sdgDebug() << m_pulseRiseEdit->debugString();
-#if 1
-                emit pulseRiseChanged(this->m_channel, final.value);
-#else
-                emit pulseRiseChanged(
-                    this->m_channel,
-                    value / 1'000'000'000.0);
-#endif
-            });
-
-    connect(m_pulseFallEdit,
-            &QuantityEdit::committed,
-            this,
-            [this](const QuantityEdit::Value &original,
-                   const QuantityEdit::Value &final)
-            {
-                Q_UNUSED(original);
-                sdgDebug() << m_pulseFallEdit->debugString();
-#if 1
-                emit pulseFallChanged(this->m_channel, final.value);
-#else
-                emit pulseFallChanged(
-                    this->m_channel,
-                    value / 1'000'000'000.0);
-#endif
             });
 
     connect(m_noiseBandsetCheck,
@@ -953,6 +875,89 @@ ChannelWidget::~ChannelWidget()
  * These methods all assume that the prepare*(true) will be called BEFORE
  * the corresponding prepare*(false); if not a Q_ASSERT_X will be tripped.
  */
+void ChannelWidget::prepareWaveformQualifier(bool preLayout)
+{
+    QComboBox * cb;
+
+    if (preLayout)
+    {
+        m_waveformCombo = new QComboBox(m_groupBox);
+        cb = m_waveformCombo;
+        cb->addItems({
+            "SINE",
+            "SQUARE",
+            "RAMP",
+            "PULSE",
+            "NOISE",
+            "DC",
+            "ARB"
+        });
+        cb->setObjectName("waveformCombo");
+        cb->setContextMenuPolicy(Qt::CustomContextMenu);
+        cb->setToolTip("Best to start with this field");
+        m_waveformLabel = new QLabel("Waveform:", m_groupBox);
+
+        m_qualifierCombo = new QComboBox(m_groupBox);
+        cb = m_qualifierCombo;
+        cb->addItems({
+            "NONE",
+            "SWEEP",
+            "BURST",
+            "MODULATE"
+        });
+        cb->setObjectName("qualifierCombo");
+        cb->setContextMenuPolicy(Qt::CustomContextMenu);
+        cb->setToolTip("Qualifies the Waveform selection");
+        m_qualifierLabel = new QLabel("Qualifier:", m_groupBox);
+    }
+    else
+    {
+        Q_ASSERT_X(m_waveformCombo, __func__,
+                   "m_waveformEdit=nullptr, bad ordering?");
+        connect(m_waveformCombo,
+                &QComboBox::currentTextChanged,
+                this,
+                [this](const QString &waveform)
+                {
+                    updateControlVisibility();
+                    emit waveformChanged(this->m_channel, waveform);
+                });
+
+        connect(m_waveformCombo,
+                &QComboBox::customContextMenuRequested,
+                this,
+                [this](const QPoint &pos)
+                {
+                    Q_UNUSED(pos);
+
+                    DEBUG_FUNC << "m_waveformCombo context menu";
+                    showWaveformQualifierCMenu(
+                                m_waveformCombo->mapToGlobal(pos), 0);
+                });
+
+        connect(m_qualifierCombo,
+                &QComboBox::currentTextChanged,
+                this,
+                [this](const QString &qualifier)
+                {
+                    updateControlVisibility();
+                    emit qualifierChanged(this->m_channel, qualifier);
+                });
+
+        connect(m_qualifierCombo,
+                &QComboBox::customContextMenuRequested,
+                this,
+                [this](const QPoint &pos)
+                {
+                    Q_UNUSED(pos);
+
+                    DEBUG_FUNC << "m_qualifyCombo context menu";
+                    showWaveformQualifierCMenu(
+                                m_waveformCombo->mapToGlobal(pos), 1);
+                });
+    }
+}
+
 void ChannelWidget::prepareFrequencyPeriod(bool preLayout)
 {
     QuantityEdit * qe;
@@ -960,7 +965,7 @@ void ChannelWidget::prepareFrequencyPeriod(bool preLayout)
     if (preLayout)
     {
         m_frequencyEdit = new QuantityEdit(m_controller,
-                                           frequencyQuantityRepresentation,
+                                           frequencyRepresentation,
                                            m_dirtyState->m_frequency,
                                            m_groupBox);
         qe = m_frequencyEdit;
@@ -968,7 +973,6 @@ void ChannelWidget::prepareFrequencyPeriod(bool preLayout)
         qe->setValueToolTip(
         "Right click in the numeric field to modify\n"
         "the spinner step size");
-        qe->setUnitToolTip("Right click here for more options");
         qe->setMinimumWidth(215);
         qe->setSizePolicy(QSizePolicy::Expanding,
                                    QSizePolicy::Fixed);
@@ -980,7 +984,7 @@ void ChannelWidget::prepareFrequencyPeriod(bool preLayout)
         m_frequencyLabel = new QLabel("Frequency:", m_groupBox);
 
         m_periodEdit = new QuantityEdit(m_controller,
-                                        periodQuantityRepresentation,
+                                        periodRepresentation,
               /* not an error --> */    m_dirtyState->m_frequency,
                                         m_groupBox);
         qe = m_periodEdit;
@@ -1030,7 +1034,7 @@ void ChannelWidget::prepareFrequencyPeriod(bool preLayout)
                     emit frequencyChanged(this->m_channel, frequency);
                 });
 
-        connect(qe, &QuantityEdit::frequencySwap,
+        connect(qe, &QuantityEdit::representationSwap,
                 this,
                 [this](int flag)
                 {
@@ -1069,7 +1073,7 @@ void ChannelWidget::prepareFrequencyPeriod(bool preLayout)
                     emit periodChanged(this->m_channel, period);
                 });
 
-        connect(qe, &QuantityEdit::periodSwap,
+        connect(qe, &QuantityEdit::representationSwap,
                 this,
                 [this](int flag)
                 {
@@ -1089,7 +1093,7 @@ void ChannelWidget::prepareAmplitudeOffset(bool preLayout)
     if (preLayout)
     {
         m_amplitudeEdit = new QuantityEdit(m_controller,
-                                           amplitudeQuantityRepresentation,
+                                           amplitudeRepresentation,
                                            m_dirtyState->m_amplitude,
                                            m_groupBox);
         qe = m_amplitudeEdit;
@@ -1140,7 +1144,7 @@ void ChannelWidget::prepareAmplitudeOffset(bool preLayout)
                                          final.representation);
                 });
 
-        connect(qe, &QuantityEdit::amplitudeModeSwitch,
+        connect(qe, &QuantityEdit::representationSwap,
                 this,
                 [this](int flag)
                 {
@@ -1176,7 +1180,7 @@ void ChannelWidget::prepareVHighLow(bool preLayout)
     if (preLayout)
     {
         m_vHighEdit = new QuantityEdit(m_controller,
-                                       vHighLowQuantityRepresentation,
+                                       vHighLowRepresentation,
                                        m_dirtyState->m_vHigh,
                                        m_groupBox);
         qe = m_vHighEdit;
@@ -1195,7 +1199,7 @@ void ChannelWidget::prepareVHighLow(bool preLayout)
         m_vHighLabel = new QLabel("Voltage high:", m_groupBox);
 
         m_vLowEdit = new QuantityEdit(m_controller,
-                                      vHighLowQuantityRepresentation,
+                                      vHighLowRepresentation,
                                       m_dirtyState->m_vLow,
                                       m_groupBox);
         qe = m_vLowEdit;
@@ -1229,7 +1233,7 @@ void ChannelWidget::prepareVHighLow(bool preLayout)
                                       final.representation);
                 });
 
-        connect(qe, &QuantityEdit::amplitudeModeSwitch,
+        connect(qe, &QuantityEdit::representationSwap,
                 this,
                 [this](int flag)
                 {
@@ -1253,7 +1257,7 @@ void ChannelWidget::prepareVHighLow(bool preLayout)
                                      final.representation);
                 });
 
-        connect(qe, &QuantityEdit::amplitudeModeSwitch,
+        connect(qe, &QuantityEdit::representationSwap,
                 this,
                 [this](int flag)
                 {
@@ -1262,6 +1266,253 @@ void ChannelWidget::prepareVHighLow(bool preLayout)
                     else
                         setAmplitudeMode(AmplitudeMode::HighLow);
                 });
+    }
+}
+
+void ChannelWidget::preparePhaseDelay(bool preLayout)
+{
+    QuantityEdit * qe;
+
+    if (preLayout)
+    {
+        m_phaseEdit = new QuantityEdit(m_controller,
+                                       phaseRepresentation,
+                                       m_dirtyState->m_phase,
+                                       m_groupBox);
+        qe = m_phaseEdit;
+        qe->setObjectName("phaseEdit");
+        // No comboBox so we can call setrange() directly
+        qe->setRange(-360.0, 360.0);
+        qe->setDecimals(1);
+        qe->setSingleStep(1.0);
+        qe->setStepLimits(0.1, 100.0);
+        qe->setValueToolTip("Phase angle in degrees, from -360 to 360");
+        qe->setUnitToolTip("Right click here for more options");
+        qe->setMinimumWidth(215);
+        qe->setSizePolicy(QSizePolicy::Expanding,
+                                QSizePolicy::Fixed);
+        qe->setValue(0.0, "°");
+
+        m_phaseLabel = new QLabel("Phase:", m_groupBox);
+
+        m_delayEdit = new QuantityEdit(m_controller,
+                                       delayRepresentation,
+              /* not an error --> */   m_dirtyState->m_phase,
+                                       m_groupBox);
+        qe = m_delayEdit;
+        qe->setObjectName("delayEdit");
+        qe->setValueToolTip(
+        "Right click in the numeric field to modify\n"
+        "the spinner step size");
+        qe->setUnitToolTip("Right click here for more options");
+        qe->setMinimumWidth(215);
+        qe->setSizePolicy(QSizePolicy::Expanding,
+                                QSizePolicy::Fixed);
+        qe->setCanonicalRange(0.000'000'008'3, 0.001);
+        qe->setDecimals(9);
+        qe->setSingleStep(0.000'000'001);
+        qe->setStepLimits(0.000'000'000'001, 0.001);
+        qe->setValue(0.0, "s");
+        m_delayLabel = new QLabel("Delay:", m_groupBox);
+    }
+    else
+    {         // after the formLayout invocations we set up the connects
+        qe = m_phaseEdit;
+        Q_ASSERT_X(qe, __func__, "m_phaseEdit=nullptr, bad ordering?");
+
+        connect(qe, &QuantityEdit::committed,
+                this,
+                [this](const QuantityEdit::Value &,
+                       const QuantityEdit::Value &ffinal)
+                {
+                    const double phase = ffinal.value;
+                    const double frequency =
+                                m_frequencyEdit->canonicalValue();
+                    double delay = 0.0;
+
+                    if (phase > 0.0 && frequency > 0.0) {
+                        const double period = 1.0 / frequency;
+
+                        delay = period * (phase / 360.0);
+                        DEBUG_FUNC << "delay=" << delay << "s";
+                    }
+                    m_delayEdit->setValue(delay, "s");
+
+                    // updatePulseDuty();
+                    emit phaseChanged(this->m_channel, phase);
+                });
+
+        connect(qe, &QuantityEdit::representationSwap,
+                this,
+                [this](int flag)
+                {
+                    Q_UNUSED(flag);
+// xxxxxxx
+                    setPhaseDelayPrefer(PhaseDelayPrefer::DelayPrefer);
+                });
+
+
+        qe = m_delayEdit;
+        Q_ASSERT_X(qe, __func__, "m_delayEdit=nullptr, bad ordering?");
+
+        connect(qe, &QuantityEdit::committed,
+                this,
+                [this](const QuantityEdit::Value &,
+                       const QuantityEdit::Value &ffinal)
+                {
+                    Q_UNUSED(ffinal);
+
+                    const double delay = m_delayEdit->canonicalValue();
+                    const double frequency =
+                                m_frequencyEdit->canonicalValue();
+                    double phase = 0.0;
+
+                    if (delay > 0.0 && frequency > 0.0) {
+                        const double period = 1.0 / frequency;
+
+                        phase = (delay / period) * 360.0;
+                        /* need to bring this to 0.0 < phase < 360.0 */
+
+                        m_phaseEdit->setValue(phase, "");
+
+                        DEBUG_FUNC << "delay=" << delay << "s"
+                                   << "phase=" << phase << "Hz";
+                    }
+
+                    // updatePulseDuty();
+                    emit phaseChanged(this->m_channel, phase);
+                });
+
+        connect(qe, &QuantityEdit::representationSwap,
+                this,
+                [this](int flag)
+                {
+                    Q_UNUSED(flag);
+
+                    setPhaseDelayPrefer(PhaseDelayPrefer::PhasePrefer);
+                });
+
+    }
+}
+
+void ChannelWidget::preparePulse(bool preLayout)
+{
+    QuantityEdit * qe;
+
+    if (preLayout)
+    {
+        m_pulseWidthEdit = new QuantityEdit(m_controller,
+                                            pulseWidthRepresentation,
+                                            m_dirtyState->m_pulseWidth,
+                                            m_groupBox);
+        qe = m_pulseWidthEdit;
+        qe->setObjectName("pulseWidthEdit");
+        qe->setCanonicalRange(0.000'000'001, 1.0);
+        qe->setDecimals(9);
+        qe->setSingleStep(0.000'001);
+        m_pulseWidthLabel = new QLabel("Pulse Width:", m_groupBox);
+
+        m_pulseRiseEdit = new QuantityEdit(m_controller,
+                                           pulseRiseRepresentation,
+                                           m_dirtyState->m_pulseRise,
+                                           m_groupBox);
+        qe = m_pulseRiseEdit;
+        qe->setObjectName("pulseRiseEdit");
+        // qe->setRange(0.001, 1'000'000.0);
+        qe->setDecimals(9);
+        qe->setSingleStep(0.000'001);
+        m_pulseRiseLabel = new QLabel("Pulse Rise:", m_groupBox);
+
+        m_pulseFallEdit = new QuantityEdit(m_controller,
+                                           pulseFallRepresentation,
+                                           m_dirtyState->m_pulseFall,
+                                           m_groupBox);
+        qe = m_pulseFallEdit;
+        qe->setObjectName("pulseFallEdit");
+        // qe->setRange(0.001, 1'000'000.0);
+        qe->setDecimals(9);
+        qe->setSingleStep(0.000'001);
+        m_pulseFallLabel = new QLabel("Pulse Fall:", m_groupBox);
+
+        m_pulseDutyEdit = new QuantityEdit(m_controller,
+                                           pulseDutyRepresentation,
+              /* duty or pulseDuty ?? */   m_dirtyState->m_duty,
+                                           m_groupBox);
+        qe = m_pulseDutyEdit;
+        qe->setObjectName("pulseDutyEdit");
+        // No comboBox so we can call setrange() directly
+        qe->setRange(0.0, 100.0);
+        qe->setDecimals(1);
+        qe->setSingleStep(1.0);
+        qe->setStepLimits(0.1, 10.0);
+        qe->setValueToolTip(
+                  "Duty cycle: time_up/(time_up+time_down) as percentage");
+        m_pulseDutyLabel = new QLabel("Pulse Duty:", m_groupBox);
+    }
+    else
+    {
+        Q_ASSERT_X(m_pulseWidthEdit, __func__,
+                   "m_pulseWidthEdit=nullptr, bad ordering?");
+        connect(m_pulseWidthEdit,
+                &QuantityEdit::committed,
+                this,
+                [this](const QuantityEdit::Value &original,
+                       const QuantityEdit::Value &final)
+                {
+                    Q_UNUSED(original);
+                    sdgDebug() << m_pulseWidthEdit->debugString();
+
+                    emit pulseWidthChanged(this->m_channel, final.value);
+                });
+
+        connect(m_pulseRiseEdit,
+                &QuantityEdit::committed,
+                this,
+                [this](const QuantityEdit::Value &original,
+                       const QuantityEdit::Value &final)
+                {
+                    Q_UNUSED(original);
+                    sdgDebug() << m_pulseRiseEdit->debugString();
+#if 1
+                    emit pulseRiseChanged(this->m_channel, final.value);
+#else
+                    emit pulseRiseChanged(
+                        this->m_channel,
+                        value / 1'000'000'000.0);
+#endif
+                });
+
+        connect(m_pulseFallEdit,
+                &QuantityEdit::committed,
+                this,
+                [this](const QuantityEdit::Value &original,
+                       const QuantityEdit::Value &final)
+                {
+                    Q_UNUSED(original);
+                    sdgDebug() << m_pulseFallEdit->debugString();
+#if 1
+                    emit pulseFallChanged(this->m_channel, final.value);
+#else
+                    emit pulseFallChanged(
+                        this->m_channel,
+                        value / 1'000'000'000.0);
+#endif
+                });
+
+#if 0
+        connect(m_pulseDutyEdit,
+                &QuantityEdit::committed,
+                this,
+                [this](const QuantityEdit::Value &original,
+                       const QuantityEdit::Value &final)
+                {
+                    Q_UNUSED(original);
+                    sdgDebug() << m_pulseDutyEdit->debugString();
+
+                    emit pulseDutyChanged(this->m_channel, final.value);
+                });
+#endif
+
     }
 }
 
@@ -1449,6 +1700,25 @@ void ChannelWidget::setUiStatus(const QString &text)
 #endif
 }
 
+void ChannelWidget::setUiPhaseDelayPrefer(const QString &sel)
+{
+   if (sel.contains("Neither"))
+    {
+        setPhaseDelayPrefer(PhaseDelayPrefer::Off);
+        setPhaseDelayPrefer(PhaseDelayPrefer::Off);
+    }
+    else if (sel.contains("Phase"))
+    {
+        setPhaseDelayPrefer(PhaseDelayPrefer::PhasePrefer);
+        setPhaseDelayPrefer(PhaseDelayPrefer::PhasePrefer);
+    }
+    else if (sel.contains("Delay"))
+    {
+        setPhaseDelayPrefer(PhaseDelayPrefer::DelayPrefer);
+        setPhaseDelayPrefer(PhaseDelayPrefer::DelayPrefer);
+    }
+}
+
 void ChannelWidget::setVisibleUiStatus(bool enable)
 {
 #ifdef SDG_DEVELOPER_UI
@@ -1470,13 +1740,14 @@ void ChannelWidget::updateControlVisibility()
     const bool showDC = (waveform == "DC");
     const bool showStandardControls = !showNoise && !showDC;
 
-    const bool showFrequency =
-        showStandardControls &&
-        m_frequencyPeriodMode != FrequencyPeriodMode::Period;
+    m_qualifierCombo->setVisible(!m_qualifierHide);
+    m_qualifierLabel->setVisible(!m_qualifierHide);
 
-    const bool showPeriod =
-        showStandardControls &&
-        m_frequencyPeriodMode != FrequencyPeriodMode::Frequency;
+    const bool showFrequency = showStandardControls &&
+                m_frequencyPeriodMode != FrequencyPeriodMode::Period;
+
+    const bool showPeriod = showStandardControls &&
+                m_frequencyPeriodMode != FrequencyPeriodMode::Frequency;
 
     m_frequencyLabel->setVisible(showFrequency);
     m_frequencyEdit->setVisible(showFrequency);
@@ -1484,13 +1755,11 @@ void ChannelWidget::updateControlVisibility()
     m_periodLabel->setVisible(showPeriod);
     m_periodEdit->setVisible(showPeriod);
 
-    const bool showNormalAmplitude =
-        showStandardControls &&
-        m_amplitudeMode == AmplitudeMode::Normal;
+    const bool showNormalAmplitude = showStandardControls &&
+                m_amplitudeMode == AmplitudeMode::Normal;
 
-    const bool showHighLowAmplitude =
-        showStandardControls &&
-        m_amplitudeMode == AmplitudeMode::HighLow;
+    const bool showHighLowAmplitude = showStandardControls &&
+                m_amplitudeMode == AmplitudeMode::HighLow;
 
     m_amplitudeLabel->setVisible(showNormalAmplitude);
     m_amplitudeEdit->setVisible(showNormalAmplitude);
@@ -1504,8 +1773,17 @@ void ChannelWidget::updateControlVisibility()
     m_vLowLabel->setVisible(showHighLowAmplitude);
     m_vLowEdit->setVisible(showHighLowAmplitude);
 
-    m_phaseLabel->setVisible(showStandardControls);
-    m_phaseEdit->setVisible(showStandardControls);
+    const bool showPhase = showStandardControls &&
+                   m_phaseDelayPrefer == PhaseDelayPrefer::PhasePrefer;
+
+    const bool showDelay = showStandardControls &&
+                   m_phaseDelayPrefer == PhaseDelayPrefer::DelayPrefer;
+
+    m_phaseLabel->setVisible(showPhase);
+    m_phaseEdit->setVisible(showPhase);
+
+    m_delayLabel->setVisible(showDelay);
+    m_delayEdit->setVisible(showDelay);
 
     m_dutyLabel->setVisible(showSquare);
     m_dutyEdit->setVisible(showSquare);
@@ -1562,6 +1840,7 @@ void ChannelWidget::visitAllQuantityEdits(
     visitor(m_vHighEdit);
     visitor(m_vLowEdit);
     visitor(m_phaseEdit);
+    visitor(m_delayEdit);
     visitor(m_dutyEdit);
     visitor(m_rampSymmetryEdit);
     visitor(m_pulseWidthEdit);
@@ -1623,24 +1902,10 @@ void ChannelWidget::contextMenuEvent(QContextMenuEvent *event)
     if (action == showModified)
     {
         selectAllIfDirty(true);
-#if 0
-        visitAllQuantityEdits(
-            [](QuantityEdit *edit)
-            {
-                edit->selectIfDirty();
-            });
-#endif
     }
     else if (action == clearModified)
     {
         selectAllIfDirty(false);
-#if 0
-        visitAllQuantityEdits(
-            [](QuantityEdit *edit)
-            {
-                edit->deselectIfDirty();
-            });
-#endif
     }
 }
 
@@ -1656,6 +1921,48 @@ void ChannelWidget::setAmplitudeMode(AmplitudeMode mode)
     updateControlVisibility();
 }
 
+void ChannelWidget::setPhaseDelayPrefer(PhaseDelayPrefer pref)
+{
+    m_phaseDelayPrefer = pref;
+    updateControlVisibility();
+}
+
+void ChannelWidget::showWaveformQualifierCMenu(const QPoint &globalPos,
+                                               int flag)
+{
+    QMenu menu(this);
+
+    auto *wq1Action = menu.addAction(flag == 0 ?
+              "Show Qualifier field" : "Dummy 1");
+    auto *wq2Action = menu.addAction(flag == 0 ?
+              "Hide Qualifier field" : "Dummy 2");
+
+    if (flag == 0)
+    {
+        connect(wq1Action,
+                &QAction::triggered,
+                this,
+                [this]
+                {
+                    m_qualifierHide = false;
+                    updateControlVisibility();
+                });
+
+        connect(wq2Action,
+                &QAction::triggered,
+                this,
+                [this]
+                {
+                    m_qualifierHide = true;
+                    updateControlVisibility();
+                });
+    }
+
+    if (menu.isEmpty())
+        return;
+
+    menu.exec(globalPos);
+}
 void ChannelWidget::debugLayout() const
 {
     sdgDebug()

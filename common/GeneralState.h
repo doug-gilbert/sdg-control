@@ -21,23 +21,31 @@ enum class OverVoltageProtection {
     On
 };
 
-enum class SdgMode {
+enum class PhaseMode {
     PhaseLocked,
     Independent
+};
+
+enum class MultiDeviceSync {
+    Off,
+    Master,
+    Slave
 };
 
 struct GeneralState
 {
     ClockSource clockSource = ClockSource::Internal;
     OverVoltageProtection overVoltageProtection = OverVoltageProtection::Off;
-    SdgMode sdgMode = SdgMode::PhaseLocked;
+    PhaseMode phaseMode = PhaseMode::PhaseLocked;
+    MultiDeviceSync multiDeviceSync = MultiDeviceSync::Off;
 };
 
 // Trying hard to state this list of dirty flags once and only once
 #define GENERAL_DIRTY_FIELDS(X) \
     X(clockSource) \
     X(overVoltageProtection) \
-    X(sdgMode)
+    X(phaseMode) \
+    X(multiDeviceSync)
 
 struct GeneralDirtyState
 {

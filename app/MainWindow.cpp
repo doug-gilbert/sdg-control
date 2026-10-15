@@ -24,6 +24,7 @@
 #include <QToolTip>
 #include <QContextMenuEvent>
 #include <QMenu>
+#include <QActionGroup>
 
 #ifdef HAVE_CONFIG_H
 #include "config.h"
@@ -74,11 +75,10 @@ MainWindow::MainWindow(const CLI_options &cli_opts, QWidget *parent)
 
     m_ipaddrLabel = new QLabel("Host / IP:", central);
 
-    QSettings settings("sdg-control", "sdg-control");
+    QSettings qset("sdg-control", "sdg-control");
 
-    m_ipaddrEdit = new QLineEdit(
-        settings.value("host", "sdg2000x").toString(),
-        central);
+    m_ipaddrEdit = new QLineEdit(qset.value("host", "sdg2000x").toString(),
+                                 central);
     m_ipaddrEdit->setObjectName("ipaddrEdit");
 
     m_connectButton = new QPushButton("Connect", central);
@@ -181,7 +181,7 @@ MainWindow::MainWindow(const CLI_options &cli_opts, QWidget *parent)
 
     prepareMenuBar();
 
-    resize(800, 350);
+    loadQSettings();
 }
 
 #if 0
@@ -197,8 +197,8 @@ void MainWindow::prepareMenuBar()
 {
     auto *fileMenu = menuBar()->addMenu("&File");
 
-    auto *loadAction = fileMenu->addAction("&Load settings");
-    auto *saveAction = fileMenu->addAction("&Save settings");
+    auto *loadAction = fileMenu->addAction("&Load J settings");
+    auto *saveAction = fileMenu->addAction("&Save J settings");
     auto *quitAction = fileMenu->addAction("&Quit");
 
     connect(loadAction,
@@ -218,7 +218,6 @@ void MainWindow::prepareMenuBar()
 
     QMenu *editMenu = menuBar()->addMenu("&Edit");
 
-    m_resetAction = editMenu->addAction("Reset and set defaults");
     m_adaptiveDecimalStepAction = editMenu->addAction("Spin second MS digit");
     m_adaptiveDecimalStepAction->setCheckable(true);
     m_adaptiveDecimalStepAction->setChecked(false);
@@ -227,6 +226,29 @@ void MainWindow::prepareMenuBar()
     m_adaptiveDecimalStepAction->setToolTip(
         "In Adaptive decimal step mode the\n"
         "second Most Significant Digit spins");
+
+    editMenu->addSeparator();
+
+    QAction *hdr = editMenu->addAction("Select a Phase/Delay preference:");
+    hdr->setEnabled(false);
+    // Exclusive group: only one option can be selected
+    QActionGroup *group = new QActionGroup(editMenu);
+    group->setExclusive(true);
+    QAction *offAct = editMenu->addAction("Neither");
+    QAction *phaseAct  = editMenu->addAction("Phase");
+    QAction *delayAct = editMenu->addAction("Delay");
+
+    for (QAction *action : {offAct, phaseAct, delayAct}) {
+        action->setCheckable(true);
+        group->addAction(action);
+    }
+    // Default selection
+    phaseAct->setChecked(true);
+
+    editMenu->addSeparator();
+
+    m_resetAction = editMenu->addAction("Reset SDG and set defaults");
+    m_clearQAction = editMenu->addAction("Clear Q settings");
 
     connect(m_resetAction,
             &QAction::triggered,
@@ -238,12 +260,32 @@ void MainWindow::prepareMenuBar()
                     refreshClicked();
             });
 
+    connect(m_clearQAction,
+            &QAction::triggered,
+            this,
+            [this]()
+            {
+                sdgDebug() << "Clear Q settings requested";
+                QSettings qset("sdg-control", "sdg-control");
+		m_clearQSettingsRequested = true;
+                qset.clear();
+            });
+
     connect(m_adaptiveDecimalStepAction,
             &QAction::toggled,
             this,
             [this](bool checked)
             {
                 m_controller->secondMSD_inform(checked);
+            });
+
+    // Respond to the selected option
+    connect(group, &QActionGroup::triggered,
+                     [&](QAction *action)
+            {
+                // sdgDebug() << "Selected preference:" << action->text();
+                m_ch1Widget->setUiPhaseDelayPrefer(action->text());
+                m_ch2Widget->setUiPhaseDelayPrefer(action->text());
             });
 
     auto *viewMenu = menuBar()->addMenu("&View");
@@ -607,6 +649,22 @@ void MainWindow::prepareGeneralConnects()
             {
                 setOverVoltageProtection(ovp);
             });
+
+    connect(m_generalWidget,
+            &GeneralWidget::phaseModeChanged,
+            this,
+            [this](PhaseMode pm)
+            {
+                setPhaseMode(pm);
+            });
+
+    connect(m_generalWidget,
+            &GeneralWidget::multiDeviceSyncChanged,
+            this,
+            [this](MultiDeviceSync mds)
+            {
+                setMultiDeviceSync(mds);
+            });
 }
 
 void MainWindow::prepareMainConnects()
@@ -713,6 +771,7 @@ void MainWindow::setInstrument(InstrumentType type)
 
     m_ch1Widget->setControlsEnabled(false);
     m_ch2Widget->setControlsEnabled(false);
+    m_generalWidget->setControlsEnabled(false);
 
     m_pendingState = {};
     m_pendingGeneralState = {};
@@ -830,6 +889,8 @@ static void setGeneralFields(GeneralWidget * gwid, const GeneralState & gs)
 {
     gwid->setUiClockSource(gs.clockSource);
     gwid->setUiOverVoltageProtection(gs.overVoltageProtection);
+    gwid->setUiPhaseMode(gs.phaseMode);
+    gwid->setUiMultiDeviceSync(gs.multiDeviceSync);
 }
 
 static inline bool haveIOError(const ChannelState & ch)
@@ -908,15 +969,18 @@ void MainWindow::connectClicked()
 
         m_ch1Widget->setControlsEnabled(false);
         m_ch2Widget->setControlsEnabled(false);
+        m_generalWidget->setControlsEnabled(false);
 
         return;
     }
     m_ch1Widget->setControlsEnabled(true);
     m_ch2Widget->setControlsEnabled(true);
+    m_generalWidget->setControlsEnabled(true);
+
     m_refreshButton->setEnabled(true);
 
-    QSettings settings("sdg-control", "sdg-control");
-    settings.setValue("host", m_ipaddrEdit->text());
+    QSettings qset("sdg-control", "sdg-control");
+    qset.setValue("host", m_ipaddrEdit->text());
 
     m_connectionStateEdit->setText(m_generator->identification());
 
@@ -943,6 +1007,7 @@ void MainWindow::disconnectClicked()
 
     m_ch1Widget->setControlsEnabled(false);
     m_ch2Widget->setControlsEnabled(false);
+    m_generalWidget->setControlsEnabled(false);
 
     // m_connectionStateEdit->clear();
     m_connectionStateEdit->setText("Disconnected");
@@ -1013,6 +1078,7 @@ void MainWindow::connectionLost()
 
     m_ch1Widget->setControlsEnabled(false);
     m_ch2Widget->setControlsEnabled(false);
+    m_generalWidget->setControlsEnabled(false);
 
     m_instrumentCombo->setEnabled(true);
 
@@ -1021,6 +1087,11 @@ void MainWindow::connectionLost()
 
 void MainWindow::closeEvent(QCloseEvent *event)
 {
+    DEBUG_FUNC;
+
+    if (!m_clearQSettingsRequested)
+        saveQSettings();
+
     if (m_generator && m_generator->isConnected())
     {
         m_generator->disconnect();
@@ -1181,7 +1252,7 @@ void MainWindow::setVHigh(int channel, double value,
         volts *= 0.001;
 
     if (m_immediateMode && (volts < pendingState->vLow)) {
-DEBUG_FUNC << "Vlow > Vhigh NOT allowed";
+          DEBUG_FUNC << "Vlow > Vhigh NOT allowed";
          // want pop-up here, ignore volts, set vLow <--- Vhigh and exit??
          return;
     }
@@ -1213,7 +1284,7 @@ void MainWindow::setVLow(int channel, double value,
         volts *= 0.001;
 
     if (m_immediateMode && (volts > pendingState->vHigh)) {
-DEBUG_FUNC << "Vlow > Vhigh NOT allowed";
+         DEBUG_FUNC << "Vlow > Vhigh NOT allowed";
          // want pop-up here, ignore volts, set vLow <--- Vhigh and exit??
          return;
     }
@@ -1440,8 +1511,6 @@ void MainWindow::setPolarity(int channel, Polarity polarity)
     auto pendingState = pendingChannelState(channel);
     auto dirtyState = pendingChannelDirtyState(channel);
 
-DEBUG_FUNC << "channel=" << channel << "polarity="
-           << Utility::polarityToString(polarity);
     pendingState->output.polarity = polarity;
     dirtyState->m_polarity = true;
     if (m_immediateMode)
@@ -1459,8 +1528,6 @@ void MainWindow::setOutputLoad(int channel, OutputLoad load)
     auto pendingState = pendingChannelState(channel);
     auto dirtyState = pendingChannelDirtyState(channel);
 
-DEBUG_FUNC << "channel=" << channel << "load="
-           << Utility::outputLoadToString(load);
     pendingState->output.outputLoad = load;
     dirtyState->m_outputLoad = true;
     if (m_immediateMode)
@@ -1517,6 +1584,38 @@ void MainWindow::setOverVoltageProtection(OverVoltageProtection ovp)
     {
         if (m_generator->applyGeneralState(genState, genDirty))
             genDirty.m_overVoltageProtection = false;
+    }
+    else
+        setSendEnabled(true);
+}
+
+void MainWindow::setPhaseMode(PhaseMode pm)
+{
+    auto & genState { m_pendingGeneralState.m_generalState };
+    auto & genDirty { m_pendingGeneralState.m_generalDirtyState };
+
+    genState.phaseMode = pm;
+    genDirty.m_phaseMode = true;
+    if (m_immediateMode)
+    {
+        if (m_generator->applyGeneralState(genState, genDirty))
+            genDirty.m_phaseMode = false;
+    }
+    else
+        setSendEnabled(true);
+}
+
+void MainWindow::setMultiDeviceSync(MultiDeviceSync mds)
+{
+    auto & genState { m_pendingGeneralState.m_generalState };
+    auto & genDirty { m_pendingGeneralState.m_generalDirtyState };
+
+    genState.multiDeviceSync = mds;
+    genDirty.m_multiDeviceSync = true;
+    if (m_immediateMode)
+    {
+        if (m_generator->applyGeneralState(genState, genDirty))
+            genDirty.m_multiDeviceSync = false;
     }
     else
         setSendEnabled(true);
@@ -1735,4 +1834,31 @@ void MainWindow::showSendContextMenu(const QPoint &globalPos)
         return;
 
     menu.exec(globalPos);
+}
+
+void MainWindow::saveQSettings()
+{
+    QSettings settings("sdg-control", "sdg-control");
+
+    settings.setValue("geometry", saveGeometry());
+    settings.setValue("windowState", saveState());
+}
+
+void MainWindow::loadQSettings()
+{
+    QSettings settings("sdg-control", "sdg-control");
+
+    const QByteArray geometry =
+        settings.value("geometry").toByteArray();
+
+    if (!geometry.isEmpty())
+        restoreGeometry(geometry);
+    else
+        resize(860, 500);
+
+    const QByteArray state =
+        settings.value("windowState").toByteArray();
+
+    if (!state.isEmpty())
+        restoreState(state);
 }

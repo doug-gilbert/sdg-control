@@ -137,6 +137,8 @@ QuantityEdit::QuantityEdit(AppController *controller,
         m_representationLabel->setSizePolicy(
             QSizePolicy::Preferred,
             QSizePolicy::Fixed);
+        // Enable a custom context menu
+        m_representationLabel->setContextMenuPolicy(Qt::CustomContextMenu);
 
         m_representationLabel->setContentsMargins(4, 0, 0, 0);
     }
@@ -231,6 +233,18 @@ QuantityEdit::QuantityEdit(AppController *controller,
                         << representationText;
 
                     emit representationChanged(representationText);
+                });
+    }
+    else if (m_representationLabel)
+    {
+        connect(m_representationLabel,
+                &QLabel::customContextMenuRequested,
+                this,
+                [this](const QPoint &pos)
+                {
+                    DEBUG_FUNC << "m_representationLabel context menu";
+                    showRepresentationContextMenu(
+                          m_representationLabel->mapToGlobal(pos));
                 });
     }
 
@@ -391,22 +405,9 @@ void QuantityEdit::beginEditing()
     if (m_editing)
         return;
 
-#if 0
-    DEBUG_FUNC << objectName()
-               << "current =" << currentValue().value
-               << currentValue().representation;
-#endif
-
     m_originalValue = currentValue();
     m_editing = true;
     m_qdirty = false;
-
-#if 0
-    DEBUG_FUNC << objectName()
-               << "captured original ="
-               << m_originalValue.value
-               << m_originalValue.representation;
-#endif
 
     emit editingStarted();
 }
@@ -429,6 +430,14 @@ void QuantityEdit::commit()
 
 bool QuantityEdit::eventFilter(QObject *watched, QEvent *event)
 {
+    if (watched == m_representationCombo  &&
+        event->type() == QEvent::ContextMenu)
+    {
+        auto *contextEvent = static_cast<QContextMenuEvent *>(event);
+
+        showRepresentationContextMenu(contextEvent->globalPos());
+        return true;
+    }
     if (watched != m_valueSpin &&
         watched != m_valueSpin->edit() &&
         watched != m_representationCombo)
@@ -646,7 +655,9 @@ double QuantityEdit::convertedValue(double value,
 
 void QuantityEdit::showRepresentationContextMenu(const QPoint &globalPos)
 {
-    const QString from = m_representationCombo->currentText();
+    const QString from = m_representationCombo ?
+                                m_representationCombo->currentText() :
+                                m_representationLabel->text();
 
     QMenu menu(this);
 
@@ -789,7 +800,8 @@ void QuantityEdit::setValueWithoutHistory(const Value &value)
     }
     else
     {
-        m_representationLabel->setText(value.representation);
+        if (value.representation.size() > 0)
+            m_representationLabel->setText(value.representation);
     }
 
     if (m_representationCombo)

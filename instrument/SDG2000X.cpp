@@ -388,7 +388,7 @@ bool SDG2000X::setSdgClockSource(ClockSource cs)
         return false;
 
     QString cmd = QString("ROSC %1")
-        .arg((cs == ClockSource::Internal) ? "INTERNAL" : "EXTERNAL");
+        .arg((cs == ClockSource::Internal) ? "INT" : "EXT");
 
     sdgDebug() << "Clock source:" << cmd;
 
@@ -404,6 +404,45 @@ bool SDG2000X::setSdgOverVoltageProtection(OverVoltageProtection ovp)
         .arg((ovp == OverVoltageProtection::Off) ? "OFF" : "ON");
 
     sdgDebug() << "Over Voltage Protection:" << cmd;
+
+    return m_scpi.command(cmd);
+}
+
+// Utility|PhaseMode has a "Freq comp" ON|OFF entry. This from supplementary:
+// Freq_com_switch?
+// Freq_com_switch OFF
+bool SDG2000X::setSdgPhaseMode(PhaseMode pm)
+{
+    if (!m_scpi.isConnected())
+        return false;
+
+    QString cmd = QString("MODE %1")
+        .arg((pm == PhaseMode::PhaseLocked) ? "PHASE-LOCKED" : "INDEPENDENT");
+
+    sdgDebug() << "Phase Mode:" << cmd;
+
+    return m_scpi.command(cmd);
+}
+
+bool SDG2000X::setSdgMultiDeviceSync(MultiDeviceSync mds)
+{
+    if (!m_scpi.isConnected())
+        return false;
+
+    QString cmd;
+    switch (mds) {
+    case MultiDeviceSync::Off:
+        cmd = "CASCADE STATE,OFF,MODE,MASTER";
+        break;
+    case MultiDeviceSync::Master:
+        cmd = "CASCADE STATE,ON,MODE,MASTER";
+        break;
+    case MultiDeviceSync::Slave:
+        cmd = "CASCADE STATE,ON,MODE,SLAVE,DELAY,0";
+        break;
+    }
+
+    sdgDebug() << "Multi Device Sync:" << cmd;
 
     return m_scpi.command(cmd);
 }
@@ -552,11 +591,50 @@ GeneralState SDG2000X::getGeneralState()
 
     response = m_scpi.query("ROSC?");
     sdgDebug() << "ROSC? response:" << response;
-    if (response.contains("INTERNAL"))
+    if (response.contains("INT"))
         state.clockSource = ClockSource::Internal;
-    else if (response.contains("EXTERNAL"))
+    else if (response.contains("EXT"))
         state.clockSource = ClockSource::External;
 
+    response = m_scpi.query("MODE?");
+    sdgDebug() << "MODE? response:" << response;
+    if (response.contains("PHASE-LOCKED"))
+        state.phaseMode = PhaseMode::PhaseLocked;
+    else if (response.contains("INDEPENDENT"))
+        state.phaseMode = PhaseMode::Independent;
+
+    QString ca_state { "OFF" };
+    QString ca_mode { "MASTER" };
+    double ca_delay = 0.0;
+
+    response = m_scpi.query("CASCADE?");
+    sdgDebug() << "CASCADE? response:" << response;
+    QStringList fields = response.split(',');
+    for (int i = 0; i + 1 < fields.size(); i += 2)
+    {
+        QString key = fields[i].trimmed();
+        QString value = fields[i + 1].trimmed();
+
+        if (key.contains("STATE"))  // key field likely: 'CASCADE STATE'
+            ca_state = value;
+        else if (key == "MODE")
+            ca_mode = value;
+        else if (key == "DELAY") {
+            value.remove("s");  // trailing, lower case observed
+            ca_delay = value.toDouble();
+        }
+    }
+    if (ca_state == "OFF")
+        state.multiDeviceSync = MultiDeviceSync::Off;
+    else if (ca_mode == "MASTER")
+        state.multiDeviceSync = MultiDeviceSync::Master;
+    else {
+        state.multiDeviceSync = MultiDeviceSync::Slave;
+        if (ca_delay > 0.0)
+            DEBUG_FUNC << "multiDeviceSync delay=" << ca_delay;
+    }
+    sdgDebug() << "MultiDeviceSync:"
+               << Utility::multiDeviceSyncToString(state.multiDeviceSync);
     return state;
 }
 
@@ -778,6 +856,12 @@ bool SDG2000X::applyGeneralState(const GeneralState& g_state,
 
     if (dirty.m_overVoltageProtection)
         setSdgOverVoltageProtection(g_state.overVoltageProtection);
+
+    if (dirty.m_phaseMode)
+        setSdgPhaseMode(g_state.phaseMode);
+
+    if (dirty.m_multiDeviceSync)
+        setSdgMultiDeviceSync(g_state.multiDeviceSync);
 
     return ok;
 }

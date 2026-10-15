@@ -82,27 +82,48 @@ QString Utility::overVoltageProtectionToString(OverVoltageProtection src)
     return "Off";
 }
 
-OverVoltageProtection Utility::stringToOverVoltageProtection(const QString &str)
+OverVoltageProtection Utility::stringToOverVoltageProtection(
+                                        const QString &str)
 {
     if (str == "On" || str == "ON")
         return OverVoltageProtection::On;
     return OverVoltageProtection::Off;
 }
 
-QString Utility::sdgModeToString(SdgMode mode)
+QString Utility::phaseModeToString(PhaseMode mode)
 {
     switch (mode) {
-    case SdgMode::PhaseLocked:
-        return "PhaseLocked";
-    case SdgMode::Independent:
+    case PhaseMode::PhaseLocked:
+        return "Phase-Locked";
+    case PhaseMode::Independent:
         return "Independent";
     }
     return "PhaseLocked";
 }
 
-SdgMode Utility::stringToSdgMode(const QString &modeStr)
+PhaseMode Utility::stringToPhaseMode(const QString &modeStr)
 {
-    if (modeStr == "PhaseLocked")
-        return SdgMode::PhaseLocked;
-    return SdgMode::Independent;
+    if (modeStr == "Phase-Locked" || modeStr == "PhaseLocked")
+        return PhaseMode::PhaseLocked;
+    return PhaseMode::Independent;
+}
+
+QString Utility::multiDeviceSyncToString(MultiDeviceSync mds)
+{
+    switch (mds) {
+    case MultiDeviceSync::Master:
+        return "Master";
+    case MultiDeviceSync::Slave:
+        return "Slave";
+    }
+    return "Off";
+}
+
+MultiDeviceSync Utility::stringToMultiDeviceSync(const QString &mdsStr)
+{
+    if (mdsStr == "Master")
+        return MultiDeviceSync::Master;
+    if (mdsStr == "Slave")
+        return MultiDeviceSync::Slave;
+    return MultiDeviceSync::Off;
 }

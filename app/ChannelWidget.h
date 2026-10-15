@@ -56,6 +56,7 @@ public:
 
     // Going from internal state (where Units may be normalized) to UI
     void setUiWaveform(const QString &waveform);
+    void setUiQualifier(const QString &qualifier);
     void setUiFrequency(double value);
     void setUiAmplitude(const AmplitudeState &amplitude);
     void setUiOffset(double value);
@@ -93,8 +94,12 @@ public:
 
     void contextMenuEvent(QContextMenuEvent *event) override;
 
+    // Pass Menu|Edit selection string through (Neither, Phase, Delay)
+    void setUiPhaseDelayPrefer(const QString & str);
+
 signals:
     void waveformChanged(int channel, const QString &waveform);
+    void qualifierChanged(int channel, const QString &qualifier);
     void frequencyChanged(int channel, double value);
     void periodChanged(int channel, double value);
     void amplitudeChanged(int channel, double value,
@@ -111,6 +116,7 @@ signals:
     void pulseWidthChanged(int channel, double value);
     void pulseRiseChanged(int channel, double value);
     void pulseFallChanged(int channel, double value);
+    void pulseDutyChanged(int channel, double value);
     void noiseBandsetChanged(int channel, bool enabled);
     void noiseStdevChanged(int channel, double value);
     void noiseMeanChanged(int channel, double value);
@@ -123,14 +129,21 @@ signals:
 
     void hideRequested(int channel);
 
+    void amplitude2VHighSwap(int flag) const;
+
 private:
     void updateControlVisibility();
     void updatePulseDuty();
 
     // constructor helpers
+    void prepareWaveformQualifier(bool preLayout);
     void prepareFrequencyPeriod(bool preLayout);
     void prepareAmplitudeOffset(bool preLayout);
     void prepareVHighLow(bool preLayout);
+    void preparePhaseDelay(bool preLayout);
+    void preparePulse(bool preLayout);
+
+    void showWaveformQualifierCMenu(const QPoint &globalPos, int flag);
 
     void debugLayout() const;
 
@@ -154,6 +167,7 @@ private:
 #endif
 
     QLabel *m_waveformLabel;
+    QLabel *m_qualifierLabel;
     QLabel *m_frequencyLabel;
     QLabel *m_periodLabel;
     QLabel *m_amplitudeLabel;
@@ -161,6 +175,7 @@ private:
     QLabel *m_vHighLabel;
     QLabel *m_vLowLabel;
     QLabel *m_phaseLabel;
+    QLabel *m_delayLabel;
     QLabel *m_dutyLabel;
     QLabel *m_rampSymmetryLabel;
     QLabel *m_pulseWidthLabel;
@@ -176,7 +191,8 @@ private:
     QLabel *m_polarityLabel;
     QLabel *m_outputLoadLabel;
 
-    QComboBox *m_waveformCombo;
+    QComboBox *m_waveformCombo = nullptr;
+    QComboBox *m_qualifierCombo = nullptr;
     QuantityEdit *m_frequencyEdit = nullptr;
     QuantityEdit *m_periodEdit = nullptr;
     QuantityEdit *m_amplitudeEdit = nullptr;
@@ -184,6 +200,7 @@ private:
     QuantityEdit *m_vHighEdit = nullptr;
     QuantityEdit *m_vLowEdit = nullptr;
     QuantityEdit *m_phaseEdit = nullptr;
+    QuantityEdit *m_delayEdit = nullptr;
     QuantityEdit *m_dutyEdit = nullptr;
     QuantityEdit *m_rampSymmetryEdit = nullptr;
     QuantityEdit *m_pulseWidthEdit = nullptr;
@@ -200,6 +217,8 @@ private:
     QComboBox *m_outputLoadCombo;
     QCheckBox *m_externalOutputCheck;
 
+    bool m_qualifierHide = false;
+
     enum class FrequencyPeriodMode
     {
         Frequency,
@@ -213,11 +232,22 @@ private:
         HighLow
     };
 
+    enum class PhaseDelayPrefer
+    {
+        Off,
+        PhasePrefer,
+        DelayPrefer
+    };
+
     void setFrequencyPeriodMode(FrequencyPeriodMode mode);
     void setAmplitudeMode(AmplitudeMode mode);
+    void setPhaseDelayPrefer(PhaseDelayPrefer pref);
 
     FrequencyPeriodMode m_frequencyPeriodMode =
         FrequencyPeriodMode::Frequency;
 
     AmplitudeMode m_amplitudeMode = AmplitudeMode::Normal;
+
+    // Only available when GeneralState::phaseMode is PhaseLocked
+    PhaseDelayPrefer m_phaseDelayPrefer = PhaseDelayPrefer::PhasePrefer;
 };

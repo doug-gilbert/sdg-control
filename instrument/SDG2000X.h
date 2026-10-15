@@ -88,7 +88,8 @@ public:
 
     bool setSdgClockSource(ClockSource cs);
     bool setSdgOverVoltageProtection(OverVoltageProtection ovp);
-    bool setSdgMode(SdgMode mode);
+    bool setSdgPhaseMode(PhaseMode pm);
+    bool setSdgMultiDeviceSync(MultiDeviceSync mds);
 
     bool clearErrors();
 

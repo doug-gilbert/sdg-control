@@ -22,6 +22,42 @@ class AppController;
 class QuantityEdit;
 
 
+// The QuantityRepresentation virtual class allows a lot of data to be
+// passed to the QuantityEdit constructor. The most interesting component
+// is the vector of Representation instances which is best illustrated by
+// an example:
+//
+//  class FrequencyRepresentation : public QuantityRepresentation
+//  {
+//  public:
+//      std::vector<QuantityRepresentation::Representation>
+//                                              representations() const override
+//      {
+//          return {
+//              {"Hz",  "Hz",  1.0},
+//              {"kHz", "Hz", 1'000.0},
+//              {"MHz", "Hz", 1'000'000.0},
+//
+//              {"Switch to period", "", 0.0, frequency2PeriodSwitch, 0},
+//              {"Add period field", "", 0.0, frequency2PeriodSwitch, 1}
+//          };
+//      }
+//
+//      QString canonicalRepresentation() const override
+//      {
+//          return { "Hz" };
+//      }
+//  };
+//
+// The 'representations()' override has two types of information. That
+// information is typically displayed in a context menu (invoked by a right
+// click). The first type is for scaling between engineering unit (kilo,
+// Mega, mini, etc). The second type displays the text the first column, and
+// if selected calls the function (pointer) in the fourth argument. The last
+// column is an integer that becomes the second argument to the function
+// pointer invocation. This allows multiple "function pointer" selections
+// in the same context menu to be differentiated.
+
 class QuantityRepresentation
 {
 public:
@@ -62,7 +98,7 @@ public:
 /// on the right. The StepAdjustSpinBox is derived for Qt's QDoubleSpinBox.
 /// The comboBox is a QComboBox and in the degenerate case where
 /// QuantityRepresentation::representations().size() is 1 then the
-/// QComboBox is replaced a QLabel.
+/// QComboBox is replaced a QLabel. Call that the "QLabel case".
 /// This class has the concept of 'committed' when editing an instance of
 /// this class. After editing a "QuantityEdit" field A, clicking on another
 /// field will cause a commit() on field A.
@@ -103,6 +139,7 @@ public:
 
     // Sets the displayed value and resets the editing/dirty state.
     // The undo stack is not altered by this call.
+    // In the "QLabel case" best to use "" as the representation
     void setValue(double value, const QString &representation);
 
     void setCanonicalValue(double value);
@@ -124,7 +161,7 @@ public:
     // Select (highlight) the numeric field if m_dirtyFlag is true.
     // "Deselecting" is removing the highlight.
     void selectIfDirty() const;
-    void selectAll() const;	// select all characters in field
+    void selectAll() const;     // select all characters in field
     void deselectIfDirty() const;
     void deselect() const;
 
@@ -177,9 +214,8 @@ signals:
     void valueRestored(const QuantityEdit::Value &oldValue,
                        const QuantityEdit::Value &newValue);
 
-    void frequencySwap(int flag) const;
-    void periodSwap(int flag) const;
-    void amplitudeModeSwitch(int flag) const;
+    // User requests a representation change (e.g. Frequency --> Period)
+    void representationSwap(int flag) const;
 
 protected:
     void focusInEvent(QFocusEvent *event) override;

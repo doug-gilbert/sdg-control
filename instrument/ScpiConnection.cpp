@@ -80,7 +80,6 @@ QString ScpiConnection::query(const QString& command, int timeout)
     if (!isConnected())
         return "WRITE ERROR";
 
-DEBUG_FUNC << "cmd: " << command;
     QByteArray cmd = command.toUtf8() + "\r\n";
 
     ++m_numScpiSent;

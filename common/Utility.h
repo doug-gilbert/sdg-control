@@ -24,6 +24,9 @@ namespace Utility
     QString overVoltageProtectionToString(OverVoltageProtection src);
     OverVoltageProtection stringToOverVoltageProtection(const QString &str);
 
-    QString sdgModeToString(SdgMode mode);
-    SdgMode stringToSdgMode(const QString &mode);
+    QString phaseModeToString(PhaseMode mode);
+    PhaseMode stringToPhaseMode(const QString &mode);
+
+    QString multiDeviceSyncToString(MultiDeviceSync mds);
+    MultiDeviceSync stringToMultiDeviceSync(const QString &mdsStr);
 }

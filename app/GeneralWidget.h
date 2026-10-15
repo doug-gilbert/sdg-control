@@ -23,9 +23,14 @@ public:
                            const GeneralDirtyState *dirtyState,
                            QWidget *parent = nullptr);
 
+    // applied at the m_groupBox level. All fields shaded out when false.
+    void setControlsEnabled(bool enabled);
+
     // Going from internal state (where Units may be normalized) to UI
     void setUiClockSource(ClockSource cs);
     void setUiOverVoltageProtection(OverVoltageProtection ovp);
+    void setUiPhaseMode(PhaseMode pm);
+    void setUiMultiDeviceSync(MultiDeviceSync mds);
 
     // If enabled is true, the contents of each field is selected
     // (highlighted) if the corresponding dirty flag is set. For QuantityEdit
@@ -38,12 +43,17 @@ public:
 
 signals:
     void clockSourceChanged(ClockSource newSource);
-
     void overVoltageProtectionChanged(OverVoltageProtection newOVP);
+    void phaseModeChanged(PhaseMode newPM);
+    void multiDeviceSyncChanged(MultiDeviceSync newMDS);
 
     void hideRequested();
 
 private:
+
+    void preparePreLayout();
+    void preparePostLayout();
+
     AppController *m_controller = nullptr;
 
     const GeneralDirtyState *m_dirtyState;
@@ -58,4 +68,6 @@ private:
 
     QComboBox *m_clockSourceCombo = nullptr;
     QComboBox *m_overVoltageProtectionCombo = nullptr;
+    QComboBox *m_phaseModeCombo = nullptr;
+    QComboBox *m_multiDeviceSyncCombo = nullptr;
 };

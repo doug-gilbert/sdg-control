@@ -46,7 +46,8 @@ namespace
     constexpr auto GeneralKey       = "general";
     constexpr auto ClockSourceKey   = "clock_source";
     constexpr auto OverVoltageProtectionKey   = "over_voltage_protection";
-    constexpr auto SdgModeKey       = "mode";
+    constexpr auto PhaseModeKey     = "phase_mode";
+    constexpr auto MultiDeviceSyncKey = "multi_device_key";
 
     constexpr auto WaveformKey      = "waveform";
     constexpr auto BasicSettingsKey = "basic_settings";
@@ -159,13 +160,13 @@ namespace
 
         obj[ClockSourceKey]     =
                  Utility::clockSourceToString(gen_state.clockSource);
-
         obj[OverVoltageProtectionKey]     =
                  Utility::overVoltageProtectionToString(
                                   gen_state.overVoltageProtection);
-
-        obj[SdgModeKey]     =
-                 Utility::sdgModeToString(gen_state.sdgMode);
+        obj[PhaseModeKey]     =
+                 Utility::phaseModeToString(gen_state.phaseMode);
+        obj[MultiDeviceSyncKey]     =
+                 Utility::multiDeviceSyncToString(gen_state.multiDeviceSync);
         return obj;
     }
 
@@ -173,7 +174,8 @@ namespace
     {
         const bool csPresent = obj.contains(ClockSourceKey);
         const bool ovpPresent = obj.contains(OverVoltageProtectionKey);
-        const bool modePresent = obj.contains(SdgModeKey);
+        const bool pmPresent = obj.contains(PhaseModeKey);
+        const bool mdsPresent = obj.contains(MultiDeviceSyncKey);
 
         if (!(csPresent || ovpPresent))
             return false;
@@ -185,9 +187,13 @@ namespace
             g_state.overVoltageProtection =
                Utility::stringToOverVoltageProtection(
                                  obj[OverVoltageProtectionKey].toString());
-        if (modePresent)
-            g_state.sdgMode =
-               Utility::stringToSdgMode(obj[SdgModeKey].toString());
+        if (pmPresent)
+            g_state.phaseMode =
+               Utility::stringToPhaseMode(obj[PhaseModeKey].toString());
+        if (mdsPresent)
+            g_state.multiDeviceSync =
+               Utility::stringToMultiDeviceSync(
+                                 obj[MultiDeviceSyncKey].toString());
         return true;
     }
 
