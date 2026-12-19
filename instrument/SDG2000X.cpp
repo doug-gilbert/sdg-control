@@ -27,6 +27,16 @@ SDG2000X::SDG2000X(QObject *parent)
             &ScpiConnection::disconnected,
             this,
             &SDG2000X::disconnected);
+
+    connect(&m_scpi,
+            &ScpiConnection::scpiSent,
+            this,
+            &Instrument::scpiSent);
+
+    connect(&m_scpi,
+            &ScpiConnection::scpiReceived,
+            this,
+            &Instrument::scpiReceived);
 }
 
 SDG2000X::~SDG2000X()

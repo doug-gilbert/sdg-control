@@ -107,8 +107,11 @@ QString ScpiConnection::query(const QString& command, int timeout)
 
         socket.waitForReadyRead(100);
     }
+    const QString response = QString::fromUtf8(reply).trimmed();
 
-    return QString::fromUtf8(reply).trimmed();
+    emit scpiReceived(response);
+
+    return response;
 }
 
 bool ScpiConnection::command(const QString& command)
@@ -136,6 +139,8 @@ bool ScpiConnection::command(const QString& command)
         socket.readAll();
     }
 #endif
+
+    emit scpiSent(command);
 
     return true;
 }

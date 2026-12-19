@@ -14,6 +14,8 @@ add_executable(sdg-control
     SettingsIO.h
     QuantityEdit.cpp
     QuantityEdit.h
+    ScpiTrafficWidget.cpp
+    ScpiTrafficWidget.h
     AppController.h
     AppHelper.cpp
     AppHelper.h

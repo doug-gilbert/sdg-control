@@ -147,6 +147,12 @@ MainWindow::MainWindow(const CLI_options &cli_opts, QWidget *parent)
 
     layout->addWidget(m_connectionStateEdit);
 
+    m_scpiTrafficWidget = new ScpiTrafficWidget(central);
+
+
+
+    layout->addWidget(m_scpiTrafficWidget);
+
     auto *generalAndChannelsLayout = new QHBoxLayout;
 
     generalAndChannelsLayout->addWidget(m_ch1Widget);
@@ -267,7 +273,7 @@ void MainWindow::prepareMenuBar()
             {
                 sdgDebug() << "Clear Q settings requested";
                 QSettings qset("sdg-control", "sdg-control");
-		m_clearQSettingsRequested = true;
+                m_clearQSettingsRequested = true;
                 qset.clear();
             });
 
@@ -314,6 +320,12 @@ void MainWindow::prepareMenuBar()
     m_showGeneralAction->setToolTip(
         "When Checked, a General settings window will appear\n"
         "when UNchecked, the General settings window is hidden");
+
+    QAction *scpiTrafficAction = viewMenu->addAction("SCPI Activity");
+
+    scpiTrafficAction->setCheckable(true);
+    scpiTrafficAction->setChecked(false);
+    m_scpiTrafficWidget->setVisible(false);
 
     m_frontPanelAction = viewMenu->addAction("Show front panel");
     m_frontPanelAction->setCheckable(true);
@@ -384,6 +396,9 @@ void MainWindow::prepareMenuBar()
                         m_frontPanelWindow->hide();
                 }
             });
+
+    connect(scpiTrafficAction, &QAction::toggled, m_scpiTrafficWidget,
+            &QWidget::setVisible);
 
     // This connect() is to display the 'Show Channel 1/2' toolTips
     connect(viewMenu,
@@ -764,6 +779,16 @@ void MainWindow::setInstrument(InstrumentType type)
             &Instrument::disconnected,
             this,
             &MainWindow::connectionLost);
+
+    connect(m_generator,
+            &Instrument::scpiSent,
+            m_scpiTrafficWidget,
+            &ScpiTrafficWidget::transmit);
+
+    connect(m_generator,
+            &Instrument::scpiReceived,
+            m_scpiTrafficWidget,
+            &ScpiTrafficWidget::receive);
 
     m_connectButton->setEnabled(true);
     m_disconnectButton->setEnabled(false);

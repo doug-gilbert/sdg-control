@@ -10,6 +10,7 @@
 #include <array>
 
 #include "InstrumentFactory.h"
+#include "ScpiTrafficWidget.h"
 
 class QLineEdit;
 class QPushButton;
@@ -90,6 +91,8 @@ private:
     QComboBox *m_instrumentCombo;
 
     QLineEdit *m_connectionStateEdit;
+
+    ScpiTrafficWidget *m_scpiTrafficWidget;
 
     QAction *m_resetAction;
     QAction *m_adaptiveDecimalStepAction;

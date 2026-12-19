@@ -40,6 +40,10 @@ signals:
     void disconnected();
     void connectionError(const QString &message);
 
+    // SCPI traffic monitor
+    void scpiSent(const QString &command);
+    void scpiReceived(const QString &response);
+
 private:
     QTcpSocket socket;
 

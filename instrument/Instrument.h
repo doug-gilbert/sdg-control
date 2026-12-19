@@ -59,4 +59,7 @@ public:
 
 signals:
     void disconnected();
+
+    void scpiSent(const QString &command);
+    void scpiReceived(const QString &response);
 };
