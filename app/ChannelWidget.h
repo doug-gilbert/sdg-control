@@ -11,6 +11,7 @@
 
 #include <QWidget>
 #include <QString>
+#include <QVector>
 
 #include <functional>
 
@@ -145,6 +146,9 @@ private:
 
     void showWaveformQualifierCMenu(const QPoint &globalPos, int flag);
 
+    void populateHarmonicOrders();
+    QVector<int> selectedHarmonicOrders() const;
+
     void debugLayout() const;
 
     int m_channel;
@@ -190,6 +194,8 @@ private:
     QLabel *m_dcPrecisionHighLabel;
     QLabel *m_polarityLabel;
     QLabel *m_outputLoadLabel;
+    QLabel *m_harmonicsTypeLabel;
+    QLabel *m_harmonicsOrderLabel;
 
     QComboBox *m_waveformCombo = nullptr;
     QComboBox *m_qualifierCombo = nullptr;
@@ -216,6 +222,10 @@ private:
     QComboBox *m_polarityCombo;
     QComboBox *m_outputLoadCombo;
     QCheckBox *m_externalOutputCheck;
+    QComboBox *m_harmonicsTypeCombo;
+    QComboBox *m_harmonicsOrderCombo;
+
+    
 
     bool m_qualifierHide = false;
 

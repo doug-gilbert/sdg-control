@@ -127,3 +127,32 @@ MultiDeviceSync Utility::stringToMultiDeviceSync(const QString &mdsStr)
         return MultiDeviceSync::Slave;
     return MultiDeviceSync::Off;
 }
+
+QString Utility::harmonicsTypeToString(HarmonicsType hType)
+{
+    switch (hType) {
+    case HarmonicsType::None:
+        return "None";
+    case HarmonicsType::Even:
+        return "Even";
+    case HarmonicsType::Odd:
+        return "Odd";
+    case HarmonicsType::All:
+        return "All";
+    }
+    return "None";
+}
+
+
+HarmonicsType Utility::stringToHarmonicsType(const QString &hTypeStr)
+{
+    if (hTypeStr == "None")
+        return HarmonicsType::None;
+    if (hTypeStr == "Even")
+        return HarmonicsType::Even;
+    if (hTypeStr == "Odd")
+        return HarmonicsType::Odd;
+    if (hTypeStr == "All")
+        return HarmonicsType::All;
+    return HarmonicsType::None;
+}

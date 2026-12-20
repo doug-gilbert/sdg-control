@@ -49,6 +49,14 @@ struct OutputState
     bool powerOnState = false;
 };
 
+enum class HarmonicsType {
+    None,	// no harmonics (just the fundamental)
+    Even,
+    Odd,
+    All
+};
+
+
 inline bool is_mV(const QString & rep)
 {
     return rep.startsWith("mV");

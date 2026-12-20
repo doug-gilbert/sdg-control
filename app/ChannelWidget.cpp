@@ -18,6 +18,7 @@
 #include <QtGlobal>
 #include <QMenu>
 #include <QLineEdit>
+#include <QStandardItemModel>
 
 #ifdef HAVE_CONFIG_H
 #include "config.h"
@@ -34,6 +35,8 @@
 #include "AppHelper.h"
 #include "Utility.h"
 #include "debug.h"
+
+using namespace Utility;
 
 
 namespace       // anonymous namespace so all within are at file scope
@@ -495,6 +498,7 @@ const DcOffsetRepresentation dcOffsetRepresentation;
 /*
  * vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
  * The start of the main class this source file is named after
+ * ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
  */
 ChannelWidget::ChannelWidget(AppController *controller, int my_channel,
                              const ChannelDirtyState *dirtyState,
@@ -662,6 +666,17 @@ ChannelWidget::ChannelWidget(AppController *controller, int my_channel,
     m_externalOutputCheck = new QCheckBox(chOutStr, m_groupBox);
     m_externalOutputCheck->setObjectName("externalOutputCheck");
 
+    m_harmonicsTypeCombo = new QComboBox(m_groupBox);
+    m_harmonicsTypeCombo->addItem(harmonicsTypeToString(HarmonicsType::None));
+    m_harmonicsTypeCombo->addItem(harmonicsTypeToString(HarmonicsType::Even));
+    m_harmonicsTypeCombo->addItem(harmonicsTypeToString(HarmonicsType::Odd));
+    m_harmonicsTypeCombo->addItem(harmonicsTypeToString(HarmonicsType::All));
+    m_harmonicsTypeCombo->setObjectName("harmonicsTypeCombo");
+
+    m_harmonicsOrderCombo = new QComboBox(m_groupBox);
+    populateHarmonicOrders();
+    m_harmonicsOrderCombo->setObjectName("harmonicsOrderCombo");
+
     // Create widgets and labels
     m_dutyLabel = new QLabel("Duty:", m_groupBox);
     m_rampSymmetryLabel = new QLabel("Ramp symmetry:", m_groupBox);
@@ -673,6 +688,8 @@ ChannelWidget::ChannelWidget(AppController *controller, int my_channel,
     m_dcPrecisionHighLabel = new QLabel("DC Precision:", m_groupBox);
     m_polarityLabel = new QLabel("Polarity:", m_groupBox);
     m_outputLoadLabel = new QLabel("Load impedance:", m_groupBox);
+    m_harmonicsTypeLabel = new QLabel("Harmonics type:", m_groupBox);
+    m_harmonicsOrderLabel = new QLabel("Order:", m_groupBox);
 
     updateControlVisibility();
 
@@ -716,6 +733,14 @@ ChannelWidget::ChannelWidget(AppController *controller, int my_channel,
     m_formLayout->addRow(rowLayout2);
 
     m_formLayout->addRow(m_externalOutputCheck);
+
+    auto *rowLayout3 = new QHBoxLayout;
+    rowLayout3->addWidget(m_harmonicsTypeLabel);
+    rowLayout3->addWidget(m_harmonicsTypeCombo);
+    rowLayout3->addSpacing(25);
+    rowLayout3->addWidget(m_harmonicsOrderLabel);
+    rowLayout3->addWidget(m_harmonicsOrderCombo);
+    m_formLayout->addRow(rowLayout3);
 
     prepareWaveformQualifier(/* preLayout */ false);
 
@@ -840,7 +865,6 @@ ChannelWidget::ChannelWidget(AppController *controller, int my_channel,
                 emit outputLoadChanged(this->m_channel, load);
             });
 
-
     connect(m_externalOutputCheck,
             &QCheckBox::toggled,
             this,
@@ -848,6 +872,15 @@ ChannelWidget::ChannelWidget(AppController *controller, int my_channel,
             {
                 emit externalOutputChanged(this->m_channel, enabled);
             });
+
+    connect(m_harmonicsTypeCombo,
+            &QComboBox::currentTextChanged,
+            this,
+            [this](const QString)
+            {
+                populateHarmonicOrders();
+            });
+
 
     connect(m_closeButton,
             &QPushButton::clicked,
@@ -1681,13 +1714,11 @@ void ChannelWidget::setUiOutput(const OutputState &output)
     m_externalOutputCheck->blockSignals(false);
 
     m_polarityCombo->blockSignals(true);
-    m_polarityCombo->setCurrentText(
-                     Utility::polarityToString(output.polarity));
+    m_polarityCombo->setCurrentText(polarityToString(output.polarity));
     m_polarityCombo->blockSignals(false);
 
     m_outputLoadCombo->blockSignals(true);
-    m_outputLoadCombo->setCurrentText(
-                       Utility::outputLoadToString(output.outputLoad));
+    m_outputLoadCombo->setCurrentText(outputLoadToString(output.outputLoad));
     m_outputLoadCombo->blockSignals(false);
 }
 
@@ -1823,6 +1854,14 @@ void ChannelWidget::updateControlVisibility()
 
     m_dcPrecisionHighLabel->setVisible(showDC);
     m_dcPrecisionHighCheck->setVisible(showDC);
+
+    const bool showSine = (waveform == "SINE");
+
+    m_harmonicsTypeLabel->setVisible(showSine);
+    m_harmonicsTypeCombo->setVisible(showSine);
+
+    m_harmonicsOrderLabel->setVisible(showSine);
+    m_harmonicsOrderCombo->setVisible(showSine);
 }
 
 void ChannelWidget::setControlsEnabled(bool enabled)
@@ -1963,6 +2002,118 @@ void ChannelWidget::showWaveformQualifierCMenu(const QPoint &globalPos,
 
     menu.exec(globalPos);
 }
+
+void ChannelWidget::populateHarmonicOrders()
+{
+    auto *model = new QStandardItemModel(m_harmonicsOrderCombo);
+    const HarmonicsType type =
+        stringToHarmonicsType(m_harmonicsTypeCombo->currentText());
+    int start = 2;
+    int end = 16;
+    int step = 1;
+
+    switch (type)
+    {
+        case HarmonicsType::None:
+            end = 0;
+            break;
+
+        case HarmonicsType::Even:
+            step = 2;
+            break;
+
+        case HarmonicsType::Odd:
+            start = 3;
+            step = 2;
+            break;
+
+        case HarmonicsType::All:
+            break;
+    }
+    for (int order = start; order <= end; order += step)
+    {
+        auto *item = new QStandardItem(QString::number(order));
+
+        item->setCheckable(true);
+        item->setCheckState(Qt::Unchecked);
+
+        model->appendRow(item);
+    }
+    m_harmonicsOrderCombo->setModel(model);
+}
+
+#if 0
+void populateComboBox(QComboBox *combo, HarmonicsType htype)
+{
+    combo->clear();
+
+    auto *model = qobject_cast<QStandardItemModel *>(combo->model());
+
+    for (int n = 2; n <= 16; ++n)
+    {
+        auto *item = new QStandardItem(QString::number(n));
+        bool enabled = false;
+
+        switch (htype)
+        {
+        case HarmonicsType::All:
+            enabled = true;
+            break;
+
+        case HarmonicsType::Even:
+            enabled = (n % 2 == 0);
+            break;
+
+        case HarmonicsType::Odd:
+            enabled = (n % 2 != 0);
+            break;
+
+        case HarmonicsType::None:
+            enabled = false;
+            break;
+        }
+
+        item->setEnabled(enabled);
+        model->appendRow(item);
+    }
+    combo->setCurrentIndex(-1);
+}
+#endif
+
+QVector<int> ChannelWidget::selectedHarmonicOrders() const
+{
+    QVector<int> orders;
+
+    auto *model = qobject_cast<QStandardItemModel *>(
+        m_harmonicsOrderCombo->model());
+
+    if (!model)
+        return orders;
+
+    for (int i = 0; i < model->rowCount(); ++i)
+    {
+        const auto *item = model->item(i);
+
+        if (item->checkState() == Qt::Checked)
+            orders.append(item->text().toInt());
+    }
+
+    std::sort(orders.begin(), orders.end());
+
+    return orders;
+}
+
+#if 0
+int selectedNumber(const QComboBox *combo)
+{
+    bool ok = false;
+
+    int value = combo->currentText().toInt(&ok);
+
+    return ok ? value : -1;
+}
+#endif
+
 void ChannelWidget::debugLayout() const
 {
     sdgDebug()

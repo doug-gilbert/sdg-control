@@ -29,4 +29,7 @@ namespace Utility
 
     QString multiDeviceSyncToString(MultiDeviceSync mds);
     MultiDeviceSync stringToMultiDeviceSync(const QString &mdsStr);
+
+    QString harmonicsTypeToString(HarmonicsType hType);
+    HarmonicsType stringToHarmonicsType(const QString &hTypeStr);
 }
