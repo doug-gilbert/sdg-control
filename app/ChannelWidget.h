@@ -12,6 +12,7 @@
 #include <QWidget>
 #include <QString>
 #include <QVector>
+#include <QHash>
 
 #include <functional>
 
@@ -33,6 +34,7 @@ class AppController;
 struct AmplitudeState;
 struct OutputState;
 struct ChannelDirtyState;
+class CheckableComboBox;
 
 
 /// The SDG2000X series are all two channel devices that are relatively
@@ -149,6 +151,23 @@ private:
     void populateHarmonicOrders();
     QVector<int> selectedHarmonicOrders() const;
 
+    struct HarmonicRow
+    {
+        QWidget *widget = nullptr;
+        QLabel *orderLabel = nullptr;
+        QLabel *frequencyLabel = nullptr;
+        QuantityEdit *amplitudeEdit = nullptr;
+        QuantityEdit *phaseEdit = nullptr;
+    
+        bool amplitudeDirty = false;
+        bool phaseDirty = false;
+    };
+
+    void updateHarmonicRows();
+    void updateHarmonicFrequencies();
+
+    QHash<int, HarmonicRow *> m_harmonicRows;
+
     void debugLayout() const;
 
     int m_channel;
@@ -223,9 +242,7 @@ private:
     QComboBox *m_outputLoadCombo;
     QCheckBox *m_externalOutputCheck;
     QComboBox *m_harmonicsTypeCombo;
-    QComboBox *m_harmonicsOrderCombo;
-
-    
+    CheckableComboBox *m_harmonicsOrderCombo = nullptr;
 
     bool m_qualifierHide = false;
 

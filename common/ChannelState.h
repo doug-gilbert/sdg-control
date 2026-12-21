@@ -50,7 +50,7 @@ struct OutputState
 };
 
 enum class HarmonicsType {
-    None,	// no harmonics (just the fundamental)
+    None,       // no harmonics (just the fundamental)
     Even,
     Odd,
     All

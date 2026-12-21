@@ -149,8 +149,6 @@ MainWindow::MainWindow(const CLI_options &cli_opts, QWidget *parent)
 
     m_scpiTrafficWidget = new ScpiTrafficWidget(central);
 
-
-
     layout->addWidget(m_scpiTrafficWidget);
 
     auto *generalAndChannelsLayout = new QHBoxLayout;

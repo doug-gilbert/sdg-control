@@ -31,6 +31,7 @@
 #include "ChannelWidget.h"
 #include "StepAdjustSpinBox.h"
 #include "QuantityEdit.h"
+#include "CheckableComboBox.h"
 #include "AppController.h"
 #include "AppHelper.h"
 #include "Utility.h"
@@ -249,6 +250,27 @@ public:
 };
 
 const PhaseRepresentation phaseRepresentation;
+
+// Start of Phase section for Harmonics
+
+class HarmonicPhaseRepresentation : public QuantityRepresentation
+{
+public:
+    std::vector<QuantityRepresentation::Representation>
+                                            representations() const override
+    {
+        return {
+            {"°", "°", 1.0}
+        };
+    }
+
+    QString canonicalRepresentation() const override
+    {
+        return {"°"};
+    }
+};
+
+const HarmonicPhaseRepresentation harmonicPhaseRepresentation;
 
 // Start of Delay section
 
@@ -673,7 +695,7 @@ ChannelWidget::ChannelWidget(AppController *controller, int my_channel,
     m_harmonicsTypeCombo->addItem(harmonicsTypeToString(HarmonicsType::All));
     m_harmonicsTypeCombo->setObjectName("harmonicsTypeCombo");
 
-    m_harmonicsOrderCombo = new QComboBox(m_groupBox);
+    m_harmonicsOrderCombo = new CheckableComboBox(m_groupBox);
     populateHarmonicOrders();
     m_harmonicsOrderCombo->setObjectName("harmonicsOrderCombo");
 
@@ -741,6 +763,7 @@ ChannelWidget::ChannelWidget(AppController *controller, int my_channel,
     rowLayout3->addWidget(m_harmonicsOrderLabel);
     rowLayout3->addWidget(m_harmonicsOrderCombo);
     m_formLayout->addRow(rowLayout3);
+    // m_formLayout->addRow(m_harmonicsWidget);
 
     prepareWaveformQualifier(/* preLayout */ false);
 
@@ -1064,6 +1087,7 @@ void ChannelWidget::prepareFrequencyPeriod(bool preLayout)
                     }
 
                     updatePulseDuty();
+                    updateHarmonicFrequencies();
                     emit frequencyChanged(this->m_channel, frequency);
                 });
 
@@ -1103,6 +1127,7 @@ void ChannelWidget::prepareFrequencyPeriod(bool preLayout)
                     }
 
                     updatePulseDuty();
+                    updateHarmonicFrequencies();
                     emit periodChanged(this->m_channel, period);
                 });
 
@@ -1571,6 +1596,7 @@ void ChannelWidget::setUiFrequency(double frequency)
     else
         DEBUG_FUNC << "<< WILD frequency=" << frequency << "Hz >>";
     updatePulseDuty();
+    updateHarmonicFrequencies();
 }
 
 // Going from internal state (where voltages are normalized) to UI
@@ -1862,6 +1888,151 @@ void ChannelWidget::updateControlVisibility()
 
     m_harmonicsOrderLabel->setVisible(showSine);
     m_harmonicsOrderCombo->setVisible(showSine);
+
+    // m_harmonicsWidget->setVisible(showSine);
+}
+
+
+void ChannelWidget::updateHarmonicRows()
+{
+    const QVector<int> orders = selectedHarmonicOrders();
+
+    // Remove rows whose orders are no longer selected.
+    auto it = m_harmonicRows.begin();
+
+    while (it != m_harmonicRows.end())
+    {
+        if (!orders.contains(it.key()))
+        {
+            HarmonicRow *row = it.value();
+
+            m_formLayout->removeRow(row->widget);
+
+            delete row;
+            it = m_harmonicRows.erase(it);
+        }
+        else
+        {
+            ++it;
+        }
+    }
+
+    // Create newly selected rows.
+    for (int order : orders)
+    {
+        if (m_harmonicRows.contains(order))
+            continue;
+
+        auto *row = new HarmonicRow;
+
+        row->widget = new QWidget(m_groupBox);
+        row->widget->setObjectName(
+            QString("harmonicRow_%1").arg(order));
+
+        auto *layout = new QHBoxLayout(row->widget);
+        layout->setContentsMargins(0, 0, 0, 0);
+        layout->setSpacing(8);
+
+        row->orderLabel =
+            new QLabel(QString::number(order), row->widget);
+
+        row->frequencyLabel =
+            new QLabel(row->widget);
+
+        row->amplitudeEdit =
+            new QuantityEdit(m_controller,
+                             amplitudeRepresentation,
+                             row->amplitudeDirty,
+                             row->widget);
+
+        row->amplitudeEdit->setObjectName(
+            QString("harmonicAmplitude_%1").arg(order));
+
+        row->amplitudeEdit->setMinimumWidth(170);
+
+        row->phaseEdit =
+            new QuantityEdit(m_controller,
+                             harmonicPhaseRepresentation,
+                             row->phaseDirty,
+                             row->widget);
+
+        row->phaseEdit->setObjectName(
+            QString("harmonicPhase_%1").arg(order));
+
+        row->phaseEdit->setRange(-360.0, 360.0);
+        row->phaseEdit->setDecimals(1);
+        row->phaseEdit->setSingleStep(1.0);
+        row->phaseEdit->setStepLimits(0.1, 100.0);
+        row->phaseEdit->setMinimumWidth(140);
+        row->phaseEdit->setValue(0.0, "°");
+
+        row->amplitudeEdit->setValue(0.0, "Vpp");
+
+        layout->addWidget(row->orderLabel);
+        layout->addWidget(row->frequencyLabel);
+        layout->addWidget(row->amplitudeEdit);
+        layout->addWidget(row->phaseEdit);
+
+        // Find the first harmonic row with an order greater than this one.
+        int insertAt = m_formLayout->rowCount();
+
+        for (int existingOrder : orders)
+        {
+            if (existingOrder <= order)
+                continue;
+
+            auto existingIt = m_harmonicRows.constFind(existingOrder);
+
+            if (existingIt != m_harmonicRows.cend())
+            {
+                int existingRow = -1;
+
+                m_formLayout->getWidgetPosition(
+                    existingIt.value()->widget, &existingRow, nullptr);
+
+                if (existingRow >= 0)
+                {
+                    insertAt = existingRow;
+                    break;
+                }
+            }
+        }
+
+        m_formLayout->insertRow(insertAt, row->widget);
+
+        m_harmonicRows.insert(order, row);
+    }
+
+    updateHarmonicFrequencies();
+}
+
+void ChannelWidget::updateHarmonicFrequencies()
+{
+    if (!m_frequencyEdit)
+        return;
+
+    const double fundamental =
+        m_frequencyEdit->canonicalValue();
+
+    for (auto it = m_harmonicRows.begin();
+         it != m_harmonicRows.end(); ++it)
+    {
+        const int order = it.key();
+        HarmonicRow *row = it.value();
+
+        if (fundamental > 0.0)
+        {
+            const double frequency = fundamental * order;
+
+            row->frequencyLabel->setText(
+                QString("Freq: %1 Hz")
+                    .arg(frequency, 0, 'g', 7));
+        }
+        else
+        {
+            row->frequencyLabel->setText("Freq: --");
+        }
+    }
 }
 
 void ChannelWidget::setControlsEnabled(bool enabled)
@@ -2003,11 +2174,20 @@ void ChannelWidget::showWaveformQualifierCMenu(const QPoint &globalPos,
     menu.exec(globalPos);
 }
 
+
 void ChannelWidget::populateHarmonicOrders()
 {
+qDebug() << "Harmonic order changed:"
+         << selectedHarmonicOrders();
+
+    // Remember the currently selected orders.
+    const QVector<int> selected = selectedHarmonicOrders();
+
     auto *model = new QStandardItemModel(m_harmonicsOrderCombo);
+
     const HarmonicsType type =
         stringToHarmonicsType(m_harmonicsTypeCombo->currentText());
+
     int start = 2;
     int end = 16;
     int step = 1;
@@ -2030,55 +2210,40 @@ void ChannelWidget::populateHarmonicOrders()
         case HarmonicsType::All:
             break;
     }
+
     for (int order = start; order <= end; order += step)
     {
         auto *item = new QStandardItem(QString::number(order));
 
         item->setCheckable(true);
-        item->setCheckState(Qt::Unchecked);
+        item->setCheckState(
+            selected.contains(order) ? Qt::Checked : Qt::Unchecked);
 
         model->appendRow(item);
     }
+
+    // Install the new model.
     m_harmonicsOrderCombo->setModel(model);
-}
 
-#if 0
-void populateComboBox(QComboBox *combo, HarmonicsType htype)
-{
-    combo->clear();
-
-    auto *model = qobject_cast<QStandardItemModel *>(combo->model());
-
-    for (int n = 2; n <= 16; ++n)
-    {
-        auto *item = new QStandardItem(QString::number(n));
-        bool enabled = false;
-
-        switch (htype)
+    // Respond to individual checkbox changes.
+    connect(model,
+        &QStandardItemModel::itemChanged,
+        this,
+        [this](QStandardItem *)
         {
-        case HarmonicsType::All:
-            enabled = true;
-            break;
+            QMetaObject::invokeMethod(
+                this,
+                [this]()
+                {
+                    updateHarmonicRows();
+                },
+                Qt::QueuedConnection);
+        });
 
-        case HarmonicsType::Even:
-            enabled = (n % 2 == 0);
-            break;
-
-        case HarmonicsType::Odd:
-            enabled = (n % 2 != 0);
-            break;
-
-        case HarmonicsType::None:
-            enabled = false;
-            break;
-        }
-
-        item->setEnabled(enabled);
-        model->appendRow(item);
-    }
-    combo->setCurrentIndex(-1);
+    // The initial call happens before the harmonic layout exists.
+    // if (m_harmonicsLayout)
+        // updateHarmonicRows();
 }
-#endif
 
 QVector<int> ChannelWidget::selectedHarmonicOrders() const
 {

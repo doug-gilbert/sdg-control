@@ -3,10 +3,6 @@
  * SPDX-License-Identifier: BSD-2-Clause
  */
 
-
-
-#include "ScpiTrafficWidget.h"
-
 #include <QListView>
 #include <QStandardItemModel>
 #include <QStandardItem>
@@ -19,6 +15,8 @@
 #include <QScrollBar>
 #include <QColor>
 #include <QFontDatabase>
+
+#include "ScpiTrafficWidget.h"
 
 ScpiTrafficWidget::ScpiTrafficWidget(QWidget *parent)
     : QWidget(parent)

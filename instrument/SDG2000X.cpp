@@ -725,10 +725,12 @@ std::optional<OutputState> SDG2000X::getOutputState(int channel)
 
     state.powerOnState = response.contains("POWERON_STATE,ON");
 
-qsdgDebug() << "ExtrenalOutput=" << state.externalOutput
+#if 0
+qsdgDebug() << "ExternalOutput=" << state.externalOutput
             << "OutputLoad=" << Utility::outputLoadToString(state.outputLoad)
             << "Polarity=" << Utility::polarityToString(state.polarity)
             << "PowerOn_State=" << state.powerOnState;
+#endif
     return state;
 }
 
