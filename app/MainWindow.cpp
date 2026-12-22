@@ -900,6 +900,8 @@ static void setChannelFields(int my_chan, ChannelWidget * cwid,
     // Note: ch.output has type OutputState which holds several fields
     cwid->setUiOutput(ch.output);
 
+    cwid->setUiHarmonics(ch);
+
 #ifdef SDG_DEVELOPER_UI
     setChannelStatus(my_chan, cwid, ch);
 #else
@@ -985,6 +987,7 @@ void MainWindow::refreshClicked()
 void MainWindow::connectClicked()
 {
     DEBUG_FUNC;
+
     if (!m_generator->connectTo(m_ipaddrEdit->text()))
     {
         m_connectionStateEdit->setText("Connection failed: " +

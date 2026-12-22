@@ -1786,6 +1786,35 @@ void ChannelWidget::setVisibleUiStatus(bool enable)
 #endif
 }
 
+void ChannelWidget::setUiHarmonics(const ChannelState &state)
+{
+    m_harmonicsTypeCombo->setCurrentText(
+        harmonicsTypeToString(state.harmonicsType));
+
+    populateHarmonicOrders();
+
+    // Restore the selected orders.
+    auto *model = qobject_cast<QStandardItemModel *>(
+        m_harmonicsOrderCombo->model());
+
+    if (model)
+    {
+        for (int i = 0; i < model->rowCount(); ++i)
+        {
+            auto *item = model->item(i);
+            const int order = item->text().toInt();
+
+            item->setCheckState(
+                state.selectedHarmonicOrders.contains(order)
+                    ? Qt::Checked : Qt::Unchecked);
+        }
+    }
+
+    updateHarmonicRows();
+
+    // Amplitude and phase restoration will follow.
+}
+
 void ChannelWidget::updateControlVisibility()
 {
     const QString waveform = m_waveformCombo->currentText();

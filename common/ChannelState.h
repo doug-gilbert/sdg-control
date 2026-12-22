@@ -6,6 +6,8 @@
 #pragma once
 
 #include <QString>
+#include <QMap>
+#include <QSet>
 #include <QDebug>
 
 #include <tuple>        // for struct ChannelDirtyState below
@@ -54,6 +56,12 @@ enum class HarmonicsType {
     Even,
     Odd,
     All
+};
+
+struct HarmonicState
+{
+    double amplitude = 0.0;  // Vpp initially
+    double phase = 0.0;      // degrees
 };
 
 
@@ -148,6 +156,10 @@ struct ChannelState
 
     double maxOutputAmplitude = 20.0;  // reported by SDG, not UI editable
 
+    HarmonicsType harmonicsType = HarmonicsType::None;
+
+    QMap<int, HarmonicState> harmonics;
+    QSet<int> selectedHarmonicOrders;
 };
 
 inline QDebug operator<<(QDebug debug, const OutputState &output)

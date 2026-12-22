@@ -81,6 +81,8 @@ public:
     // Note: there are multiple UI fields within OutputState
     void setUiOutput(const OutputState &output);
 
+    void setUiHarmonics(const ChannelState &state);
+
     void setControlsEnabled(bool enabled);
 
     void visitAllQuantityEdits(
