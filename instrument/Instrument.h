@@ -13,6 +13,9 @@
 
 class QString;
 
+constexpr quint16 scpi_port_default = 5025;
+
+
 class Instrument : public QObject
 {
     Q_OBJECT
@@ -25,7 +28,8 @@ public:
 
     ~Instrument() override = default;
 
-    virtual bool connectTo(const QString &host) = 0;
+    virtual bool connectTo(const QString &host,
+                           quint16 tcp_port = scpi_port_default) = 0;
 
     virtual void disconnect() = 0;
 

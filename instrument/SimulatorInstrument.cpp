@@ -21,9 +21,10 @@ SimulatorInstrument::SimulatorInstrument(QObject *parent)
 {
 }
 
-bool SimulatorInstrument::connectTo(const QString &host)
+bool SimulatorInstrument::connectTo(const QString &host, quint16 tcp_port)
 {
     Q_UNUSED(host);
+    Q_UNUSED(tcp_port);
 
     connected = true;
     return true;

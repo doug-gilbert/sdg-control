@@ -14,7 +14,7 @@ class SimulatorInstrument : public Instrument
 public:
     explicit SimulatorInstrument(QObject *parent = nullptr);
 
-    bool connectTo(const QString &host) override;
+    bool connectTo(const QString& ip, quint16 tcp_port) override;
     void disconnect() override;
     bool isConnected() const override;
 

@@ -19,7 +19,7 @@ public:
 
     ~ScpiConnection();
 
-    bool connectTo(const QString& host, quint16 port = 5025);
+    bool connectTo(const QString& host, quint16 port);
 
     void disconnect();
 

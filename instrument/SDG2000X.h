@@ -22,7 +22,7 @@ public:
 
     ~SDG2000X() override;
 
-    bool connectTo(const QString& ip) override;
+    bool connectTo(const QString& ip, quint16 tcp_port) override;
 
     void disconnect() override;
 

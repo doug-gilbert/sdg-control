@@ -50,9 +50,9 @@ bool SDG2000X::hasFrontPanel() const
     return true;
 }
 
-bool SDG2000X::connectTo(const QString& ip)
+bool SDG2000X::connectTo(const QString& ip, quint16 tcp_port)
 {
-    return m_scpi.connectTo(ip);
+    return m_scpi.connectTo(ip, tcp_port);
 }
 
 void SDG2000X::disconnect()

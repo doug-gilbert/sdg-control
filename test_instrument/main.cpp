@@ -142,7 +142,7 @@ int main(int argc, char *argv[])
 
     SDG2000X generator;
 
-    if (!generator.connectTo("192.168.48.28"))
+    if (!generator.connectTo("192.168.48.28", scpi_port_default))
     {
         sdgDebug() << "Connection failed";
         return 1;

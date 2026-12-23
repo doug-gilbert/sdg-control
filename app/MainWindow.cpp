@@ -26,6 +26,8 @@
 #include <QMenu>
 #include <QActionGroup>
 
+#include <string.h>   // for strchr()
+
 #ifdef HAVE_CONFIG_H
 #include "config.h"
 #else
@@ -988,17 +990,92 @@ void MainWindow::connectClicked()
 {
     DEBUG_FUNC;
 
-    if (!m_generator->connectTo(m_ipaddrEdit->text()))
+    const auto connectionFailed = [this](const QString &message)
     {
-        m_connectionStateEdit->setText("Connection failed: " +
-                                       m_generator->getConnectionError());
-
+        m_connectionStateEdit->setText(message);
         m_ch1Widget->setControlsEnabled(false);
         m_ch2Widget->setControlsEnabled(false);
         m_generalWidget->setControlsEnabled(false);
+    };
 
+    const QString address = m_ipaddrEdit->text().trimmed();
+
+    QString host = address;
+    quint16 tcp_port = scpi_port_default;
+
+    // Handle bracketed IPv6 addresses: [::1]:5555
+    if (address.startsWith('['))
+    {
+        const int closeBracket = address.indexOf(']');
+
+        if (closeBracket < 0)
+        {
+            connectionFailed("Invalid address: missing closing bracket");
+            return;
+        }
+        host = address.mid(1, closeBracket - 1);
+
+        const QString remainder = address.mid(closeBracket + 1);
+
+        if (!remainder.isEmpty())
+        {
+            if (!remainder.startsWith(':'))
+            {
+                connectionFailed("Invalid address after IPv6 hostname");
+                return;
+            }
+
+            const QString portText = remainder.mid(1);
+            bool ok = false;
+            const uint port = portText.toUInt(&ok);
+
+            if (!ok || port < 1 || port > 65535)
+            {
+                connectionFailed( "Invalid TCP port (must be 1-65535)");
+                return;
+            }
+            tcp_port = static_cast<quint16>(port);
+        }
+    }
+    else
+    {
+        const int colonCount = address.count(':');
+
+        // A single colon separates hostname and port.
+        // Multiple colons are treated as an unbracketed IPv6 address.
+        if (colonCount == 1)
+        {
+            const int colon = address.indexOf(':');
+
+            host = address.left(colon);
+
+            const QString portText = address.mid(colon + 1);
+            bool ok = false;
+            const uint port = portText.toUInt(&ok);
+
+            if (!ok || port < 1 || port > 65535)
+            {
+                connectionFailed("Invalid TCP port (must be 1-65535)");
+                return;
+            }
+
+            tcp_port = static_cast<quint16>(port);
+        }
+    }
+
+    if (host.isEmpty())
+    {
+        connectionFailed("Please enter a device name or IP address");
         return;
     }
+
+    if (!m_generator->connectTo(host, tcp_port))
+    {
+        connectionFailed("Connection failed: " +
+                         m_generator->getConnectionError());
+        return;
+    }
+
     m_ch1Widget->setControlsEnabled(true);
     m_ch2Widget->setControlsEnabled(true);
     m_generalWidget->setControlsEnabled(true);
