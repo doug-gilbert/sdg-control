@@ -50,6 +50,7 @@ bool CheckableComboBox::eventFilter(QObject *watched, QEvent *event)
                             item->checkState() == Qt::Checked
                                 ? Qt::Unchecked
                                 : Qt::Checked);
+                        emit checkStateChanged();
 
                         return true;
                     }

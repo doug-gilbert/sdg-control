@@ -14,6 +14,9 @@ class CheckableComboBox : public QComboBox
 public:
     explicit CheckableComboBox(QWidget *parent = nullptr);
 
+signals:
+    void checkStateChanged();
+
 protected:
     void showPopup() override;
 

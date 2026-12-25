@@ -126,7 +126,7 @@ private:
     void updateChannelWidget(int channel, const ChannelState &state);
     void updateGeneralWidget(const GeneralState &state);
 
-    // Channel field changed signals call these
+    // ChannelWidget fields changed signals call these
     void setWaveform(int channel, const QString & waveform);
     void setFrequency(int channel, double value);
     void setPeriod(int channel, double value);
@@ -150,8 +150,12 @@ private:
     void setPolarity(int channel, Polarity polarity);
     void setOutputLoad(int channel, OutputLoad load);
     void setExternalOutput(int channel, bool enabled);
+    void setHarmonicsType(int channel, HarmonicsType type);
+    void setHarmonicOrders(int channel, const QSet<int> &orders);
+    void setHarmonicAmplitude(int channel, int order, double value);
+    void setHarmonicPhase(int channel, int order, double value);
 
-    // Channel field changed signals call these
+    // GeneralWidget fields changed signals call these
     void setClockSource(ClockSource cs);
     void setOverVoltageProtection(OverVoltageProtection ovp);
     void setPhaseMode(PhaseMode pm);

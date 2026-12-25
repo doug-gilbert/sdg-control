@@ -514,6 +514,47 @@ public:
 
 const DcOffsetRepresentation dcOffsetRepresentation;
 
+class HarmonicAmplitudeRepresentation : public QuantityRepresentation
+{
+public:
+    std::vector<QuantityRepresentation::Representation>
+                                    representations() const override
+    {
+        return {
+            {"Vpp",  "Vpp",  1.0},
+            {"mVpp", "Vpp", 0.001},
+            {"dBc",  "dBc", 1.0}
+        };
+    }
+
+    QString canonicalRepresentation() const override
+    {
+        return { "Vpp" };
+    }
+
+    double convert(double value,
+                   const QString &from,
+                   const QString &to) const override
+    {
+        if (from == to)
+            return value;
+
+        if (from == "Vpp" && to == "mVpp")
+            return value * 1000.0;
+
+        if (from == "mVpp" && to == "Vpp")
+            return value / 1000.0;
+
+        // Vpp and dBc are not directly convertible.
+        Q_ASSERT_X(false, "HarmonicAmplitudeRepresentation::convert",
+                   "unsupported harmonic amplitude conversion");
+
+        return value;
+    }
+};
+
+const HarmonicAmplitudeRepresentation harmonicAmplitudeRepresentation;
+
 }       // <<<<< end of anonymous namespace >>>>>
 
 
@@ -897,13 +938,32 @@ ChannelWidget::ChannelWidget(AppController *controller, int my_channel,
             });
 
     connect(m_harmonicsTypeCombo,
-            &QComboBox::currentTextChanged,
+            QOverload<int>::of(&QComboBox::activated),
             this,
-            [this](const QString)
+            [this](int index)
             {
+                const auto type = static_cast<HarmonicsType>(index);
+
                 populateHarmonicOrders();
+                updateHarmonicRows();
+
+                emit harmonicsTypeChanged(m_channel, type);
             });
 
+    connect(m_harmonicsOrderCombo,
+            &CheckableComboBox::checkStateChanged,
+            this,
+            [this]()
+            {
+                updateHarmonicRows();
+
+                QSet<int> orders;
+
+                for (int order : selectedHarmonicOrders())
+                    orders.insert(order);
+
+                emit harmonicOrdersChanged(m_channel, orders);
+            });
 
     connect(m_closeButton,
             &QPushButton::clicked,
@@ -1531,13 +1591,7 @@ void ChannelWidget::preparePulse(bool preLayout)
                 {
                     Q_UNUSED(original);
                     sdgDebug() << m_pulseRiseEdit->debugString();
-#if 1
                     emit pulseRiseChanged(this->m_channel, final.value);
-#else
-                    emit pulseRiseChanged(
-                        this->m_channel,
-                        value / 1'000'000'000.0);
-#endif
                 });
 
         connect(m_pulseFallEdit,
@@ -1548,29 +1602,8 @@ void ChannelWidget::preparePulse(bool preLayout)
                 {
                     Q_UNUSED(original);
                     sdgDebug() << m_pulseFallEdit->debugString();
-#if 1
                     emit pulseFallChanged(this->m_channel, final.value);
-#else
-                    emit pulseFallChanged(
-                        this->m_channel,
-                        value / 1'000'000'000.0);
-#endif
                 });
-
-#if 0
-        connect(m_pulseDutyEdit,
-                &QuantityEdit::committed,
-                this,
-                [this](const QuantityEdit::Value &original,
-                       const QuantityEdit::Value &final)
-                {
-                    Q_UNUSED(original);
-                    sdgDebug() << m_pulseDutyEdit->debugString();
-
-                    emit pulseDutyChanged(this->m_channel, final.value);
-                });
-#endif
-
     }
 }
 
@@ -1812,7 +1845,24 @@ void ChannelWidget::setUiHarmonics(const ChannelState &state)
 
     updateHarmonicRows();
 
-    // Amplitude and phase restoration will follow.
+    // Restore amplitude and phase.
+    for (auto it = m_harmonicRows.begin();
+         it != m_harmonicRows.end(); ++it)
+    {
+        const int order = it.key();
+        HarmonicRow *row = it.value();
+
+        const auto harmonicIt = state.harmonics.constFind(order);
+
+        if (harmonicIt == state.harmonics.cend())
+            continue;
+
+        row->amplitudeEdit->setValue(
+            harmonicIt->amplitude, "Vpp");
+
+        row->phaseEdit->setValue(
+            harmonicIt->phase, "°");
+    }
 }
 
 void ChannelWidget::updateControlVisibility()
@@ -1970,7 +2020,7 @@ void ChannelWidget::updateHarmonicRows()
 
         row->amplitudeEdit =
             new QuantityEdit(m_controller,
-                             amplitudeRepresentation,
+                             harmonicAmplitudeRepresentation,
                              row->amplitudeDirty,
                              row->widget);
 
@@ -1987,6 +2037,45 @@ void ChannelWidget::updateHarmonicRows()
 
         row->phaseEdit->setObjectName(
             QString("harmonicPhase_%1").arg(order));
+
+        connect(row->amplitudeEdit,
+                &QuantityEdit::committed,
+                this,
+                [this, order](const QuantityEdit::Value &original,
+                              const QuantityEdit::Value &final)
+                {
+                    Q_UNUSED(original);
+                    Q_UNUSED(final);
+
+                    emit harmonicAmplitudeChanged(
+                        m_channel, order,
+                      m_harmonicRows[order]->amplitudeEdit->canonicalValue());
+                });
+
+        connect(row->phaseEdit,
+                &QuantityEdit::committed,
+                this,
+                [this, order](const QuantityEdit::Value &original,
+                              const QuantityEdit::Value &final)
+                {
+                    Q_UNUSED(original);
+                    Q_UNUSED(final);
+
+                    emit harmonicPhaseChanged(
+                        m_channel, order, final.value);
+                });
+
+        connect(row->phaseEdit,
+                &QuantityEdit::committed,
+                this,
+                [this, order](const QuantityEdit::Value &original,
+                              const QuantityEdit::Value &final)
+                {
+                    Q_UNUSED(original);
+
+                    emit harmonicPhaseChanged(
+                        m_channel, order, final.value);
+                });
 
         row->phaseEdit->setRange(-360.0, 360.0);
         row->phaseEdit->setDecimals(1);
@@ -2061,6 +2150,21 @@ void ChannelWidget::updateHarmonicFrequencies()
         {
             row->frequencyLabel->setText("Freq: --");
         }
+    }
+}
+
+void ChannelWidget::restoreHarmonicValues(const ChannelState &state)
+{
+    for (auto it = m_harmonicRows.begin();
+         it != m_harmonicRows.end(); ++it)
+    {
+        const int order = it.key();
+        HarmonicRow *row = it.value();
+
+        const HarmonicState harmonic = state.harmonics.value(order);
+
+        row->amplitudeEdit->setValue(harmonic.amplitude, "Vpp");
+        row->phaseEdit->setValue(harmonic.phase, "°");
     }
 }
 
@@ -2203,12 +2307,8 @@ void ChannelWidget::showWaveformQualifierCMenu(const QPoint &globalPos,
     menu.exec(globalPos);
 }
 
-
 void ChannelWidget::populateHarmonicOrders()
 {
-qDebug() << "Harmonic order changed:"
-         << selectedHarmonicOrders();
-
     // Remember the currently selected orders.
     const QVector<int> selected = selectedHarmonicOrders();
 
@@ -2265,13 +2365,16 @@ qDebug() << "Harmonic order changed:"
                 [this]()
                 {
                     updateHarmonicRows();
+
+                    const QVector<int> currentSelection =
+                        selectedHarmonicOrders();
+
+                    emit harmonicOrdersChanged(m_channel,
+                        QSet<int>(currentSelection.begin(),
+                                  currentSelection.end()));
                 },
                 Qt::QueuedConnection);
         });
-
-    // The initial call happens before the harmonic layout exists.
-    // if (m_harmonicsLayout)
-        // updateHarmonicRows();
 }
 
 QVector<int> ChannelWidget::selectedHarmonicOrders() const

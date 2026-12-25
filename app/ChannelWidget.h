@@ -83,6 +83,8 @@ public:
 
     void setUiHarmonics(const ChannelState &state);
 
+    void restoreHarmonicValues(const ChannelState &state);
+
     void setControlsEnabled(bool enabled);
 
     void visitAllQuantityEdits(
@@ -131,6 +133,10 @@ signals:
     void polarityChanged(int channel, Polarity polarity);
     void outputLoadChanged(int channel, OutputLoad load);
     void externalOutputChanged(int channel, bool enabled);
+    void harmonicsTypeChanged(int channel, HarmonicsType type);
+    void harmonicOrdersChanged(int channel, const QSet<int> &orders);
+    void harmonicAmplitudeChanged(int channel, int order, double value);
+    void harmonicPhaseChanged(int channel, int order, double value);
 
     void hideRequested(int channel);
 
@@ -160,7 +166,7 @@ private:
         QLabel *frequencyLabel = nullptr;
         QuantityEdit *amplitudeEdit = nullptr;
         QuantityEdit *phaseEdit = nullptr;
-    
+
         bool amplitudeDirty = false;
         bool phaseDirty = false;
     };

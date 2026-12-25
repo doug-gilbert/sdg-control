@@ -636,6 +636,50 @@ void MainWindow::prepareChannelConnects()
         {
             setExternalOutput(channel, enabled);
         });
+
+    connectChannelWidgets(
+        &ChannelWidget::harmonicsTypeChanged,
+        [this](int channel, HarmonicsType type)
+        {
+            setHarmonicsType(channel, type);
+        });
+
+    connectChannelWidgets(
+        &ChannelWidget::harmonicOrdersChanged,
+        [this](int channel, const QSet<int> &orders)
+        {
+            setHarmonicOrders(channel, orders);
+
+            ChannelWidget *cwid =
+                channel == 1 ? m_ch1Widget : m_ch2Widget;
+
+            cwid->restoreHarmonicValues(
+                *pendingChannelState(channel));
+        });
+
+    connectChannelWidgets(
+        &ChannelWidget::harmonicAmplitudeChanged,
+        [this](int channel, int order, double value)
+        {
+            setHarmonicAmplitude(channel, order, value);
+        });
+
+    connectChannelWidgets(
+        &ChannelWidget::harmonicPhaseChanged,
+        [this](int channel, int order, double value)
+        {
+            setHarmonicPhase(channel, order, value);
+        });
+
+    connectChannelWidgets(
+        &ChannelWidget::harmonicOrdersChanged,
+        [this](int channel)
+        {
+            ChannelWidget *cwid =
+                channel == 1 ? m_ch1Widget : m_ch2Widget;
+
+            cwid->restoreHarmonicValues(*pendingChannelState(channel));
+        });
 }
 
 void MainWindow::prepareGeneralConnects()
@@ -1735,6 +1779,32 @@ void MainWindow::setSendEnabled(bool value)
 bool MainWindow::isSendEnabled() const
 {
     return m_sendEnabled;
+}
+
+void MainWindow::setHarmonicsType(int channel, HarmonicsType type)
+{
+    auto pendingState = pendingChannelState(channel);
+    pendingState->harmonicsType = type;
+}
+
+void MainWindow::setHarmonicOrders(int channel, const QSet<int> &orders)
+{
+    auto pendingState = pendingChannelState(channel);
+    pendingState->selectedHarmonicOrders = orders;
+}
+
+void MainWindow::setHarmonicAmplitude(int channel, int order, double value)
+{
+    auto pendingState = pendingChannelState(channel);
+
+    pendingState->harmonics[order].amplitude = value;
+}
+
+void MainWindow::setHarmonicPhase(int channel, int order, double value)
+{
+    auto pendingState = pendingChannelState(channel);
+
+    pendingState->harmonics[order].phase = value;
 }
 
 void MainWindow::loadSettings()
